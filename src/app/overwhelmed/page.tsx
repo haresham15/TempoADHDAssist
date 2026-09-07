@@ -186,6 +186,21 @@ export default function Overwhelmed() {
         }),
       });
       if (res.ok) {
+        if (typeof window !== "undefined") {
+          try {
+            const raw = localStorage.getItem("tempo_local_tasks");
+            const existing = raw ? JSON.parse(raw) : [];
+            const newEntry = {
+              id: "local_task_" + Date.now(),
+              created_at: new Date().toISOString(),
+              original_task: task,
+              steps: steps,
+            };
+            localStorage.setItem("tempo_local_tasks", JSON.stringify([newEntry, ...existing]));
+          } catch {
+            // ignore
+          }
+        }
         setSaved(true);
       }
     } catch (err) {

@@ -666,3 +666,203 @@
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: translateY(0); }
 }
+
+/* Future-Self Coping Card Banner */
+.copingBanner {
+  background: var(--card-triggered-bg);
+  border: 1.5px solid var(--card-triggered-border);
+  border-radius: var(--radius-md);
+  padding: 1rem 1.25rem;
+  margin-bottom: 1.25rem;
+  box-shadow: var(--shadow-soft);
+  animation: fadeInUp 0.3s var(--easing);
+}
+
+.copingBannerHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.45rem;
+}
+
+.copingTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.copingHeart {
+  color: var(--module-lavender);
+}
+
+.copingKicker {
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--card-triggered-title);
+}
+
+.copingEditBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  background: transparent;
+  border: none;
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+  cursor: pointer;
+  padding: 0.2rem 0.45rem;
+  border-radius: var(--radius-full);
+  transition: all 0.16s ease;
+}
+
+.copingEditBtn:hover {
+  color: var(--text-primary);
+  background: var(--bg-surface);
+}
+
+.copingText {
+  font-size: 0.92rem;
+  line-height: 1.55;
+  color: var(--text-primary);
+  margin: 0;
+  font-style: italic;
+}
+
+/* CBT Prediction-Error Loop Card */
+.predictionCard {
+  background: var(--bg-surface);
+  border: 1.5px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  padding: 1.35rem 1.5rem;
+  margin-top: 1.25rem;
+  box-shadow: var(--shadow-soft);
+  animation: fadeInUp 0.35s var(--easing);
+}
+
+.predictionHeader {
+  margin-bottom: 1rem;
+}
+
+.predictionKicker {
+  display: inline-block;
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #4A3E66;
+  background: rgba(181, 168, 209, 0.25);
+  border: 1px solid rgba(181, 168, 209, 0.35);
+  padding: 0.2rem 0.55rem;
+  border-radius: var(--radius-full);
+  margin-bottom: 0.5rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  .predictionKicker {
+    color: #EDE6FA;
+    background: rgba(195, 182, 222, 0.2);
+  }
+}
+
+:global([data-theme="dark"]) .predictionKicker {
+  color: #EDE6FA;
+  background: rgba(195, 182, 222, 0.2);
+}
+
+.predictionTitle {
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  line-height: 1.35;
+  margin: 0 0 0.35rem 0;
+}
+
+.predictionSubtitle {
+  font-size: 0.86rem;
+  color: var(--text-secondary);
+  line-height: 1.45;
+  margin: 0;
+}
+
+.predictionGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 0.65rem;
+  margin-top: 1rem;
+}
+
+.predictionBtn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.85rem 0.65rem;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--border-hairline);
+  background: var(--bg-elevated);
+  cursor: pointer;
+  transition: all 0.18s var(--easing);
+  text-align: center;
+}
+
+.predictionBtn:hover {
+  border-color: var(--module-lavender);
+  background: var(--bg-surface);
+  transform: translateY(-1px);
+}
+
+.predictionBtnActive {
+  border-color: var(--module-lavender);
+  background: rgba(181, 168, 209, 0.18);
+  box-shadow: 0 0 0 2px rgba(181, 168, 209, 0.35);
+}
+
+:global([data-theme="dark"]) .predictionBtnActive {
+  background: rgba(195, 182, 222, 0.18);
+  box-shadow: 0 0 0 2px rgba(195, 182, 222, 0.35);
+}
+
+.predictionIcon {
+  font-size: 1.35rem;
+  line-height: 1;
+}
+
+.predictionLabel {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.predictionFeedback {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin-top: 1rem;
+  padding: 0.65rem 0.95rem;
+  border-radius: var(--radius-sm);
+  background: rgba(140, 175, 149, 0.15);
+  border: 1px solid rgba(140, 175, 149, 0.35);
+  font-size: 0.82rem;
+  color: var(--text-primary);
+  line-height: 1.45;
+  animation: fadeInUp 0.25s var(--easing);
+}
+
+.predictionCheckIcon {
+  color: #2F663B;
+  flex-shrink: 0;
+}
+
+@media (prefers-color-scheme: dark) {
+  .predictionCheckIcon {
+    color: #9DBFA3;
+  }
+}
+
+:global([data-theme="dark"]) .predictionCheckIcon {
+  color: #9DBFA3;
+}
+

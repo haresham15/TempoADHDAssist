@@ -35,7 +35,7 @@ create table if not exists public.vent_logs (
   ai_reply text not null
 );
 
--- User Preferences & Settings
+-- User Preferences, Settings & Future-Self Coping Card
 create table if not exists public.user_settings (
   user_id uuid references auth.users(id) on delete cascade primary key,
   created_at timestamp with time zone default timezone('utc'::text, now()) not null,
@@ -43,7 +43,23 @@ create table if not exists public.user_settings (
   user_name text default 'Friend',
   theme text default 'system',
   motion text default 'system',
-  text_size text default 'default'
+  text_size text default 'default',
+  coping_card text null
+);
+
+-- CBT Prediction-Error Loop Logs (Was I Right to Worry?)
+create table if not exists public.predictions (
+  id uuid default gen_random_uuid() primary key,
+  client_id text null,
+  created_at timestamp with time zone default timezone('utc'::text, now()) not null,
+  user_id uuid references auth.users(id) on delete cascade null,
+  relationship_category text not null default 'general',
+  message_snippet text not null,
+  reframed_snippet text null,
+  pattern text null,
+  predicted_outcome text not null, -- 'upset' | 'worse' | 'fine' | 'unsure'
+  actual_outcome text null,        -- 'upset' | 'worse' | 'fine' | 'unsure'
+  resolved_at timestamp with time zone null
 );
 
 -- Community Feedback & Suggestions
@@ -65,6 +81,9 @@ alter table public.rsd_logs add column if not exists user_id uuid references aut
 alter table public.rsd_logs add column if not exists relationship_category text not null default 'general';
 alter table public.rsd_logs add column if not exists distortions jsonb not null default '{}'::jsonb;
 
+-- Ensure user_settings has coping_card
+alter table public.user_settings add column if not exists coping_card text null;
+
 -- Ensure task_chunks has user_id
 alter table public.task_chunks add column if not exists user_id uuid references auth.users(id) on delete cascade null;
 
@@ -85,6 +104,8 @@ create index if not exists idx_rsd_logs_user_id on public.rsd_logs(user_id);
 create index if not exists idx_task_chunks_user_id on public.task_chunks(user_id);
 create index if not exists idx_vent_logs_user_id on public.vent_logs(user_id);
 create index if not exists idx_suggestions_user_id on public.suggestions(user_id);
+create index if not exists idx_predictions_user_id on public.predictions(user_id);
+create index if not exists idx_predictions_relationship on public.predictions(relationship_category);
 
 -- ==========================================================
 -- 4. ROW LEVEL SECURITY (RLS) ACTIVATION
@@ -95,6 +116,7 @@ alter table public.task_chunks enable row level security;
 alter table public.vent_logs enable row level security;
 alter table public.user_settings enable row level security;
 alter table public.suggestions enable row level security;
+alter table public.predictions enable row level security;
 
 -- ==========================================================
 -- 5. INSERT POLICIES
@@ -120,6 +142,11 @@ drop policy if exists "Allow inserts to user_settings" on public.user_settings;
 create policy "Allow inserts to user_settings" on public.user_settings 
   for insert 
   with check (user_id = auth.uid());
+
+drop policy if exists "Allow inserts to predictions" on public.predictions;
+create policy "Allow inserts to predictions" on public.predictions 
+  for insert 
+  with check (user_id is null or user_id = auth.uid());
 
 drop policy if exists "Allow insert suggestions" on public.suggestions;
 create policy "Allow insert suggestions" on public.suggestions 
@@ -152,6 +179,11 @@ create policy "Allow select own user_settings" on public.user_settings
   for select 
   using (auth.uid() is not null and user_id = auth.uid());
 
+drop policy if exists "Allow select own predictions" on public.predictions;
+create policy "Allow select own predictions" on public.predictions 
+  for select 
+  using (auth.uid() is not null and user_id = auth.uid());
+
 drop policy if exists "Allow select own suggestions" on public.suggestions;
 create policy "Allow select own suggestions" on public.suggestions 
   for select 
@@ -163,6 +195,11 @@ create policy "Allow select own suggestions" on public.suggestions
 
 drop policy if exists "Allow update own user_settings" on public.user_settings;
 create policy "Allow update own user_settings" on public.user_settings 
+  for update 
+  using (auth.uid() is not null and user_id = auth.uid());
+
+drop policy if exists "Allow update own predictions" on public.predictions;
+create policy "Allow update own predictions" on public.predictions 
   for update 
   using (auth.uid() is not null and user_id = auth.uid());
 
@@ -182,5 +219,10 @@ create policy "Allow delete own task_chunks" on public.task_chunks
 
 drop policy if exists "Allow delete own vent_logs" on public.vent_logs;
 create policy "Allow delete own vent_logs" on public.vent_logs 
+  for delete 
+  using (auth.uid() is not null and user_id = auth.uid());
+
+drop policy if exists "Allow delete own predictions" on public.predictions;
+create policy "Allow delete own predictions" on public.predictions 
   for delete 
   using (auth.uid() is not null and user_id = auth.uid());

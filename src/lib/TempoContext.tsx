@@ -19,7 +19,13 @@ interface TempoContextType {
   setTextSize: (s: number) => void;
   theme: string;
   setTheme: (t: string) => void;
+
+  copingCard: string;
+  setCopingCard: (card: string) => void;
 }
+
+export const DEFAULT_COPING_CARD = 
+  "Dear future me: This is RSD talking. Your nervous system feels attacked right now, but this is not an emergency. You don't have to answer right away. Take three breaths before you send anything.";
 
 const TempoContext = createContext<TempoContextType | undefined>(undefined);
 
@@ -31,6 +37,7 @@ export function TempoProvider({ children }: { children: ReactNode }) {
   const [contrast, setContrast] = useState("standard");
   const [textSize, setTextSize] = useState(0);
   const [theme, setTheme] = useState("light");
+  const [copingCard, setCopingCard] = useState(DEFAULT_COPING_CARD);
   const [isLoaded, setIsLoaded] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
 
@@ -53,6 +60,7 @@ export function TempoProvider({ children }: { children: ReactNode }) {
           if (data.motion) setMotion(data.motion);
           if (data.theme) setTheme(data.theme);
           if (data.text_size) setTextSize(parseInt(data.text_size) || 0);
+          if (data.coping_card) setCopingCard(data.coping_card);
         } else {
           // insert default row
           await supabase.from("user_settings").insert([{ user_id: user.id }]);
@@ -69,6 +77,9 @@ export function TempoProvider({ children }: { children: ReactNode }) {
 
         const savedTheme = localStorage.getItem("tempo_theme");
         if (savedTheme) setTheme(savedTheme);
+
+        const savedCard = localStorage.getItem("tempo_copingCard");
+        if (savedCard) setCopingCard(savedCard);
       }
 
       const savedSound = localStorage.getItem("tempo_sound");
@@ -134,6 +145,15 @@ export function TempoProvider({ children }: { children: ReactNode }) {
     }
   }, [theme, isLoaded, userId]);
 
+  useEffect(() => {
+    if (!isLoaded) return;
+    localStorage.setItem("tempo_copingCard", copingCard);
+    if (userId) {
+      const supabase = createClient();
+      supabase.from("user_settings").update({ coping_card: copingCard, updated_at: new Date().toISOString() }).eq("user_id", userId).then(undefined, () => {});
+    }
+  }, [copingCard, isLoaded, userId]);
+
   return (
     <TempoContext.Provider value={{
       userName, setUserName,
@@ -142,7 +162,8 @@ export function TempoProvider({ children }: { children: ReactNode }) {
       sound, setSound,
       contrast, setContrast,
       textSize, setTextSize,
-      theme, setTheme
+      theme, setTheme,
+      copingCard, setCopingCard
     }}>
       {children}
     </TempoContext.Provider>

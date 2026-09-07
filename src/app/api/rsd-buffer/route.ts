@@ -49,14 +49,17 @@ export async function POST(req: Request) {
     let memoryContextPrompt = "";
     let defaultAnchor = "";
 
-    if (relationshipContext && typeof relationshipContext === "string" && relationshipContext !== "General") {
+    if (relationshipContext && typeof relationshipContext === "string" && relationshipContext.toLowerCase() !== "general") {
+      const relKey = relationshipContext.toLowerCase().replace(/\s+/g, "_");
       const relationshipDefaults: Record<string, string> = {
-        "Boss / Colleague": "In workplace communications, brevity almost always reflects rushing between meetings, not criticism or dissatisfaction with your work.",
-        "Partner": "In close relationships, distracted or terse replies are usually signs of fatigue or external stress, not a withdrawal of affection.",
-        "Friend": "Friends often go quiet or send short replies when overwhelmed by their own obligations, not because they are pulling away from you.",
-        "Family": "Family members often communicate in blunt shorthand habits without polish, without intending harm or rejection."
+        manager: "In manager communications, brevity almost always reflects rushing between meetings or context-switching, not dissatisfaction with your work.",
+        colleague: "In workplace communications, short replies usually mean a tight deadline or high message volume, not criticism of you.",
+        boss_colleague: "In workplace communications, brevity almost always reflects rushing between meetings, not criticism or dissatisfaction with your work.",
+        partner: "In close relationships, distracted or terse replies are usually signs of fatigue or external stress, not a withdrawal of affection.",
+        friend: "Friends often go quiet or send short replies when overwhelmed by their own obligations, not because they are pulling away from you.",
+        family: "Family members often communicate in blunt shorthand habits without polish, without intending harm or rejection."
       };
-      defaultAnchor = relationshipDefaults[relationshipContext] || "Remember that brevity or delayed replies are usually about the other person's bandwidth, not their feelings toward you.";
+      defaultAnchor = relationshipDefaults[relKey] || "Remember that brevity or delayed replies are usually about the other person's bandwidth, not their feelings toward you.";
       memoryContextPrompt = `\nRELATIONSHIP CONTEXT MEMORY:
 The communication is with someone in the category: "${relationshipContext}".
 Grounded historical truth: "${defaultAnchor}"

@@ -18,7 +18,7 @@ export async function GET() {
     const [rsdRes, taskRes, ventRes] = await Promise.all([
       supabase
         .from("rsd_logs")
-        .select("id, created_at, original_message, neutral_translation, distortions")
+        .select("id, created_at, original_message, neutral_translation, relationship_category, distortions")
         .eq("user_id", user.id)
         .order("created_at", { ascending: false }),
       supabase
@@ -83,3 +83,55 @@ export async function DELETE(req: Request) {
     return NextResponse.json({ error: "Unexpected error during deletion." }, { status: 500 });
   }
 }
+
+export async function POST(req: Request) {
+  try {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+
+    const body = await req.json().catch(() => ({}));
+    const { type, originalMessage, reframedMessage, emotion, pattern, relationshipCategory, userReframe } = body;
+
+    if (type === "rsd" || originalMessage) {
+      const allowedCategories = ["general", "boss_colleague", "partner", "friend", "family", "manager", "colleague"];
+      const category = typeof relationshipCategory === "string" && allowedCategories.includes(relationshipCategory.toLowerCase())
+        ? relationshipCategory.toLowerCase()
+        : "general";
+
+      const distortionsPayload: Record<string, string> = {
+        emotion: emotion || "Reflected emotion",
+        pattern: pattern || "Thinking pattern",
+        relationship_category: category
+      };
+
+      if (userReframe) {
+        distortionsPayload.user_reframe = userReframe.slice(0, 1000);
+      }
+
+      const { error: dbError } = await supabase
+        .from("rsd_logs")
+        .insert([
+          {
+            original_message: (originalMessage || "").slice(0, 3000),
+            neutral_translation: (reframedMessage || "").slice(0, 3000),
+            relationship_category: category,
+            distortions: distortionsPayload,
+            user_id: user?.id || null
+          }
+        ]);
+
+      if (dbError) {
+        console.warn("History POST db error:", dbError.message);
+        return NextResponse.json({ success: true, offline: true });
+      }
+
+      return NextResponse.json({ success: true });
+    }
+
+    return NextResponse.json({ success: true });
+  } catch (err) {
+    console.warn("History POST fallback:", err);
+    return NextResponse.json({ success: true, offline: true });
+  }
+}
+

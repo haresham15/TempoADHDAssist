@@ -30,7 +30,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Content exceeds maximum length." }, { status: 400 });
     }
 
-    const allowedCategories = ["general", "boss_colleague", "partner", "friend", "family"];
+    const allowedCategories = ["general", "boss_colleague", "partner", "friend", "family", "manager", "colleague"];
     const category = typeof relationshipCategory === "string" && allowedCategories.includes(relationshipCategory.toLowerCase())
       ? relationshipCategory.toLowerCase()
       : "general";

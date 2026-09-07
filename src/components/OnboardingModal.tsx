@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { 
   X, 
   ChevronRight, 
@@ -85,9 +85,16 @@ export default function OnboardingModal({ isOpen, onClose }: OnboardingModalProp
   const [currentStep, setCurrentStep] = useState(0);
   const [dontShowAgain, setDontShowAgain] = useState(true);
 
+  const handleDismiss = useCallback(() => {
+    if (dontShowAgain && typeof window !== "undefined") {
+      localStorage.setItem("tempo_onboarding_dismissed", "true");
+    }
+    onClose();
+  }, [dontShowAgain, onClose]);
+
   useEffect(() => {
     if (!isOpen) return;
-    setCurrentStep(0);
+    const timer = setTimeout(() => setCurrentStep(0), 0);
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -100,17 +107,13 @@ export default function OnboardingModal({ isOpen, onClose }: OnboardingModalProp
     };
 
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen]);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isOpen, handleDismiss]);
 
   if (!isOpen) return null;
-
-  const handleDismiss = () => {
-    if (dontShowAgain && typeof window !== "undefined") {
-      localStorage.setItem("tempo_onboarding_dismissed", "true");
-    }
-    onClose();
-  };
 
   const handleNext = () => {
     if (currentStep < STEPS.length - 1) {

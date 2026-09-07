@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import BrandHeader from "@/components/BrandHeader";
 import OnboardingModal from "@/components/OnboardingModal";
+import PredictionNudgeCard from "@/components/PredictionNudgeCard";
 import styles from "./page.module.css";
 
 export default function Home() {
@@ -25,14 +26,27 @@ export default function Home() {
   const [breathPhase, setBreathPhase] = useState<"Inhale" | "Hold" | "Exhale" | "Pause">("Inhale");
   const [seconds, setSeconds] = useState(4);
   const [showOnboarding, setShowOnboarding] = useState(false);
+  const [presenceCount, setPresenceCount] = useState<number>(4);
 
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      const dismissed = localStorage.getItem("tempo_onboarding_dismissed");
-      if (dismissed !== "true") {
-        setShowOnboarding(true);
+    fetch("/api/presence")
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.activeCount) setPresenceCount(d.activeCount);
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (typeof window !== "undefined") {
+        const dismissed = localStorage.getItem("tempo_onboarding_dismissed");
+        if (dismissed !== "true") {
+          setShowOnboarding(true);
+        }
       }
-    }
+    }, 0);
+    return () => clearTimeout(timer);
   }, []);
 
   useEffect(() => {
@@ -87,6 +101,9 @@ export default function Home() {
               <div className={styles.breathInfo}>
                 <span className={styles.breathPhaseText}>{breathPhase}...</span>
                 <span className={styles.breathSecondsText}>{seconds}s</span>
+                <span className={styles.breathPresenceText}>
+                  <span className={styles.presenceDot} /> {presenceCount} breathing with you
+                </span>
               </div>
               <button
                 type="button"
@@ -100,6 +117,9 @@ export default function Home() {
           )}
         </div>
       </header>
+
+      {/* CBT Loop Closing: Was I right to worry? */}
+      <PredictionNudgeCard />
 
       <div className={styles.intentList}>
         {/* Flagship Hero: RSD Communication Buffer */}

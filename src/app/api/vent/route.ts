@@ -85,9 +85,17 @@ Provide a short, validating, empathetic response (max 2 sentences). Do NOT give 
       return NextResponse.json({ transcript: trimmed, reply: finalReply });
     }
 
-    if (!audio || !mimeType) {
+    if (!audio || typeof audio !== "string") {
       return NextResponse.json({ error: "Audio or text data is required" }, { status: 400 });
     }
+
+    // Auto-detect or default mimeType
+    let effectiveMimeType = mimeType || "audio/webm";
+    const mimeMatch = audio.match(/^data:(audio\/[a-zA-Z0-9+.-]+);base64,/);
+    if (mimeMatch) {
+      effectiveMimeType = mimeMatch[1];
+    }
+    const cleanAudio = audio.replace(/^data:audio\/[a-zA-Z0-9+.-]+;base64,/, "");
 
     let finalTranscript = "I am feeling overwhelmed and needed a quiet moment to vent.";
     let finalReply = "I hear you. It is completely understandable to feel this way right now. Take a slow, gentle breath; you are doing the best you can.";
@@ -117,8 +125,8 @@ Output MUST be valid JSON matching this schema:
                     { text: prompt },
                     {
                       inlineData: {
-                        data: audio,
-                        mimeType: mimeType
+                        data: cleanAudio,
+                        mimeType: effectiveMimeType
                       }
                     }
                   ]

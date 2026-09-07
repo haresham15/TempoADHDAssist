@@ -196,7 +196,76 @@
 
 .tourBtn:hover {
   background: rgba(140, 175, 149, 0.15);
-  transform: translateY(-1px);
+.copingCardRow {
+  display: flex;
+  flex-direction: column;
+  padding: 1.5rem 1.75rem;
+  border-bottom: 1px solid var(--border-hairline);
+  gap: 1.15rem;
+}
+
+.copingEditorWrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  width: 100%;
+}
+
+.copingTextarea {
+  width: 100%;
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--border-hairline);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  resize: vertical;
+  min-height: 85px;
+  outline: none;
+  transition: border-color 0.2s ease;
+}
+
+.copingTextarea:focus {
+  border-color: var(--module-lavender);
+}
+
+.copingFooter {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.charCount {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.presetButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.presetBtn {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-hairline);
+  color: var(--text-secondary);
+  font-size: 0.76rem;
+  font-weight: 500;
+  padding: 0.3rem 0.65rem;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.presetBtn:hover {
+  color: var(--text-primary);
+  border-color: var(--module-lavender);
+  background: var(--bg-base);
 }
 
 @media (max-width: 680px) {

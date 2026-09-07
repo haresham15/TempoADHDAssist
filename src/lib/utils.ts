@@ -1,3 +1,4 @@
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function parseJsonFromLLM<T = any>(content: string): T {
   try {
     // 1. Strip markdown code fences if present

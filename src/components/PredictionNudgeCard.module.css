@@ -1,0 +1,218 @@
+.card {
+  background: var(--bg-surface);
+  border: 1.5px solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  padding: 1.25rem 1.45rem;
+  box-shadow: var(--shadow-card);
+  margin-bottom: 1.5rem;
+  animation: slideDown 0.35s var(--easing);
+  transition: all 0.25s ease;
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.topRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.65rem;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #4A3E66;
+  background: rgba(181, 168, 209, 0.25);
+  border: 1px solid rgba(181, 168, 209, 0.35);
+  padding: 0.2rem 0.65rem;
+  border-radius: var(--radius-full);
+}
+
+@media (prefers-color-scheme: dark) {
+  .badge {
+    color: #EDE6FA;
+    background: rgba(195, 182, 222, 0.2);
+  }
+}
+
+:global([data-theme="dark"]) .badge {
+  color: #EDE6FA;
+  background: rgba(195, 182, 222, 0.2);
+}
+
+.dismissBtn {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 0.25rem;
+  border-radius: var(--radius-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.16s ease;
+}
+
+.dismissBtn:hover {
+  color: var(--text-primary);
+  background: var(--bg-elevated);
+}
+
+.content {
+  margin-bottom: 0.95rem;
+}
+
+.question {
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  line-height: 1.35;
+  margin: 0 0 0.4rem 0;
+}
+
+.snippet {
+  font-size: 0.88rem;
+  color: var(--text-secondary);
+  font-style: italic;
+  margin: 0 0 0.45rem 0;
+  line-height: 1.45;
+}
+
+.predictedPrompt {
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  margin: 0;
+}
+
+.predictedPrompt strong {
+  color: var(--text-primary);
+}
+
+.optionsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 0.6rem;
+  margin-bottom: 0.75rem;
+}
+
+.outcomeBtn {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-hairline);
+  padding: 0.65rem 0.85rem;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: all 0.18s var(--easing);
+  text-align: left;
+}
+
+.outcomeBtn:hover {
+  border-color: var(--primary-sage);
+  background: var(--bg-base);
+  transform: translateY(-1px);
+}
+
+.outcomeIcon {
+  font-size: 1.1rem;
+  flex-shrink: 0;
+}
+
+.outcomeLabel {
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  line-height: 1.25;
+}
+
+.footerRow {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.remindLaterBtn {
+  background: transparent;
+  border: none;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 0.2rem 0.4rem;
+  border-radius: var(--radius-sm);
+  transition: color 0.16s ease;
+}
+
+.remindLaterBtn:hover {
+  color: var(--text-secondary);
+  text-decoration: underline;
+}
+
+.successState {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.85rem;
+  padding: 0.5rem 0;
+}
+
+.successIconWrapper {
+  background: rgba(140, 175, 149, 0.25);
+  color: #2F663B;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-full);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+@media (prefers-color-scheme: dark) {
+  .successIconWrapper {
+    color: #9DBFA3;
+  }
+}
+
+:global([data-theme="dark"]) .successIconWrapper {
+  color: #9DBFA3;
+}
+
+.successText {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.successMessage {
+  font-size: 0.92rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  line-height: 1.45;
+  margin: 0;
+}
+
+.insightsLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--primary-sage);
+  text-decoration: none;
+  transition: all 0.16s ease;
+}
+
+.insightsLink:hover {
+  text-decoration: underline;
+}

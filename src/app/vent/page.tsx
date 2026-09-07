@@ -157,7 +157,10 @@ export default function Vent() {
           const response = await fetch("/api/vent", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ audio: base64Audio }),
+            body: JSON.stringify({ 
+              audio: base64Audio,
+              mimeType: blob.type || "audio/webm"
+            }),
           });
 
           const data = await response.json();
@@ -249,6 +252,21 @@ export default function Vent() {
         }),
       });
       if (res.ok) {
+        if (typeof window !== "undefined") {
+          try {
+            const raw = localStorage.getItem("tempo_local_vents");
+            const existing = raw ? JSON.parse(raw) : [];
+            const newEntry = {
+              id: "local_vent_" + Date.now(),
+              created_at: new Date().toISOString(),
+              transcript,
+              ai_reply: reply,
+            };
+            localStorage.setItem("tempo_local_vents", JSON.stringify([newEntry, ...existing]));
+          } catch {
+            // ignore
+          }
+        }
         setSaved(true);
       }
     } catch (err) {

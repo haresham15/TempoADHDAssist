@@ -11,8 +11,12 @@ import {
   Bookmark, 
   RefreshCw,
   HeartHandshake,
-  ShieldCheck
+  ShieldCheck,
+  Heart,
+  Edit3
 } from "lucide-react";
+import { useTempo } from "@/lib/TempoContext";
+import { saveLocalPrediction, PredictedOutcome } from "@/lib/predictions";
 import styles from "./page.module.css";
 
 interface RsdResult {
@@ -28,6 +32,7 @@ const MAX_CHARS = 3000;
 
 export default function Triggered() {
   const router = useRouter();
+  const { copingCard } = useTempo();
   const [message, setMessage] = useState("");
   const [relationshipCategory, setRelationshipCategory] = useState("general");
   const [tryFirst, setTryFirst] = useState(false);
@@ -39,6 +44,8 @@ export default function Triggered() {
   const [copied, setCopied] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [selectedPrediction, setSelectedPrediction] = useState<PredictedOutcome | null>(null);
+  const [predictionLogged, setPredictionLogged] = useState(false);
 
   const handlePasteClipboard = async () => {
     try {
@@ -117,16 +124,16 @@ export default function Triggered() {
     setError("");
 
     try {
-      const response = await fetch("/api/history", {
+      const response = await fetch("/api/rsd-buffer/save", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          type: "rsd",
           originalMessage: message,
-          reframedMessage: result.translation,
+          translation: result.translation,
           emotion: result.emotion,
           pattern: result.pattern,
           relationshipCategory: relationshipCategory,
+          userReframe: result.userReframe,
         }),
       });
 
@@ -134,6 +141,31 @@ export default function Triggered() {
       if (!response.ok) {
         throw new Error(data.error || "Failed to save privately.");
       }
+
+      // Local fallback persistence for guest sessions
+      if (typeof window !== "undefined") {
+        try {
+          const raw = localStorage.getItem("tempo_local_rsd_logs");
+          const existing = raw ? JSON.parse(raw) : [];
+          const newEntry = {
+            id: "local_rsd_" + Date.now(),
+            created_at: new Date().toISOString(),
+            original_message: message,
+            neutral_translation: result.translation,
+            relationship_category: relationshipCategory,
+            distortions: {
+              emotion: result.emotion,
+              pattern: result.pattern,
+              relationship_category: relationshipCategory,
+              user_reframe: result.userReframe,
+            },
+          };
+          localStorage.setItem("tempo_local_rsd_logs", JSON.stringify([newEntry, ...existing]));
+        } catch {
+          // ignore localstorage errors
+        }
+      }
+
       setSaved(true);
     } catch (err: unknown) {
       if (err instanceof Error) {
@@ -141,6 +173,21 @@ export default function Triggered() {
       }
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handlePredictionSelect = (outcome: PredictedOutcome) => {
+    setSelectedPrediction(outcome);
+    setPredictionLogged(true);
+
+    if (result) {
+      saveLocalPrediction({
+        relationshipCategory,
+        messageSnippet: message.slice(0, 140),
+        reframedSnippet: result.translation.slice(0, 140),
+        pattern: result.pattern,
+        predictedOutcome: outcome,
+      });
     }
   };
 
@@ -152,6 +199,8 @@ export default function Triggered() {
     setError("");
     setCopied(false);
     setSaved(false);
+    setSelectedPrediction(null);
+    setPredictionLogged(false);
   };
 
   const relationshipOptions = [
@@ -230,6 +279,27 @@ export default function Triggered() {
       ) : !result ? (
         /* 2. Input Screen */
         <section className={styles.inputSection}>
+          {copingCard && (
+            <div className={styles.copingBanner}>
+              <div className={styles.copingBannerHeader}>
+                <div className={styles.copingTitleRow}>
+                  <Heart size={14} className={styles.copingHeart} />
+                  <span className={styles.copingKicker}>From your calm self</span>
+                </div>
+                <button
+                  type="button"
+                  className={styles.copingEditBtn}
+                  onClick={() => router.push("/settings")}
+                  title="Customize your coping card in Settings"
+                >
+                  <Edit3 size={11} />
+                  <span>Edit note</span>
+                </button>
+              </div>
+              <p className={styles.copingText}>&ldquo;{copingCard}&rdquo;</p>
+            </div>
+          )}
+
           <form onSubmit={handleProcess} className={styles.form}>
             <div className={styles.deskPanel}>
               <div className={styles.deskHeader}>
@@ -398,6 +468,45 @@ export default function Triggered() {
                 rows={4}
               />
             </div>
+          </div>
+
+          {/* CBT Behavioral Experiment: Was I right to worry? */}
+          <div className={styles.predictionCard}>
+            <div className={styles.predictionHeader}>
+              <span className={styles.predictionKicker}>CBT Behavioral Experiment</span>
+              <h3 className={styles.predictionTitle}>
+                What do you think happens if you send this calmer version?
+              </h3>
+              <p className={styles.predictionSubtitle}>
+                Testing what you fear against what actually happens weakens catastrophic spirals over time.
+              </p>
+            </div>
+
+            <div className={styles.predictionGrid}>
+              {[
+                { id: "upset" as PredictedOutcome, label: "They'll be upset", icon: "😟" },
+                { id: "worse" as PredictedOutcome, label: "It'll get worse", icon: "💥" },
+                { id: "fine" as PredictedOutcome, label: "It'll be fine", icon: "🌿" },
+                { id: "unsure" as PredictedOutcome, label: "Not sure", icon: "❓" },
+              ].map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  className={`${styles.predictionBtn} ${selectedPrediction === opt.id ? styles.predictionBtnActive : ""}`}
+                  onClick={() => handlePredictionSelect(opt.id)}
+                >
+                  <span className={styles.predictionIcon}>{opt.icon}</span>
+                  <span className={styles.predictionLabel}>{opt.label}</span>
+                </button>
+              ))}
+            </div>
+
+            {predictionLogged && (
+              <div className={styles.predictionFeedback} aria-live="polite">
+                <Check size={14} className={styles.predictionCheckIcon} />
+                <span>Prediction recorded. On your next visit, Tempo will check what actually happened to build your reality track record.</span>
+              </div>
+            )}
           </div>
           
           {/* Actions: Save Privately & Reset */}

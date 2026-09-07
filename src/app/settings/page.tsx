@@ -32,7 +32,9 @@ export default function Settings() {
     textSize, 
     setTextSize,
     userName,
-    setUserName 
+    setUserName,
+    copingCard,
+    setCopingCard
   } = useTempo();
 
   return (
@@ -197,7 +199,54 @@ export default function Settings() {
           </div>
         </div>
 
-        {/* 6. Onboarding Tour */}
+        {/* 6. Future-Self Coping Card */}
+        <div className={styles.copingCardRow}>
+          <div className={styles.settingInfo}>
+            <span className={styles.settingTitle}>Future-Self Coping Card</span>
+            <span className={styles.settingDesc}>
+              A note from your calm self. Tempo surfaces your own words the next time you feel triggered, before any AI reframe.
+            </span>
+          </div>
+
+          <div className={styles.copingEditorWrapper}>
+            <textarea
+              className={styles.copingTextarea}
+              value={copingCard}
+              onChange={(e) => setCopingCard(e.target.value.slice(0, 400))}
+              rows={3}
+              placeholder="What does your calm self want to remind your triggered self?"
+              maxLength={400}
+            />
+            <div className={styles.copingFooter}>
+              <span className={styles.charCount}>{copingCard.length} / 400 chars</span>
+              <div className={styles.presetButtons}>
+                <button
+                  type="button"
+                  className={styles.presetBtn}
+                  onClick={() => setCopingCard("Dear future me: This is RSD talking. Your nervous system feels attacked right now, but this is not an emergency. You don't have to answer right away. Take three breaths before you send anything.")}
+                >
+                  RSD Grounding
+                </button>
+                <button
+                  type="button"
+                  className={styles.presetBtn}
+                  onClick={() => setCopingCard("Pause. You do not owe an instant reply. The urgency you feel is adrenaline, not reality. Step away for 10 minutes.")}
+                >
+                  Permission to Wait
+                </button>
+                <button
+                  type="button"
+                  className={styles.presetBtn}
+                  onClick={() => setCopingCard("Remember your track record: In past messages, brevity was almost always about their stress, not anger at you. Take a breath.")}
+                >
+                  Track Record Anchor
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* 7. Onboarding Tour */}
         <div className={styles.settingRow}>
           <div className={styles.settingInfo}>
             <span className={styles.settingTitle}>Product Walkthrough</span>

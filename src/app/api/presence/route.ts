@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 // Ephemeral in-memory presence tracking for body-doubling sessions
 const activeHeartbeats = new Map<string, number>();
 
-export async function GET(req: Request) {
+export async function GET() {
   const now = Date.now();
   // Prune sessions older than 90 seconds
   for (const [id, lastSeen] of activeHeartbeats.entries()) {
@@ -45,7 +45,7 @@ export async function POST(req: Request) {
       activeCount: liveCount,
       clientId,
     });
-  } catch (err) {
+  } catch {
     return NextResponse.json({ activeCount: 4, fallback: true });
   }
 }

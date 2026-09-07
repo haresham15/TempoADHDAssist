@@ -14,8 +14,11 @@ export default function AudioAnchorControl({ className = "", style, defaultMode 
   const [currentMode, setCurrentMode] = useState<AnchorMode>(defaultMode);
 
   useEffect(() => {
-    const engine = getAuditoryAnchor();
-    setCurrentMode(engine.getMode());
+    const timer = setTimeout(() => {
+      const engine = getAuditoryAnchor();
+      setCurrentMode(engine.getMode());
+    }, 0);
+    return () => clearTimeout(timer);
   }, []);
 
   const handleSelectMode = (mode: AnchorMode) => {
