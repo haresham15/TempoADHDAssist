@@ -1,8 +1,11 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
+import { type EmailOtpType } from '@supabase/supabase-js'
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url)
+  const token_hash = searchParams.get('token_hash')
+  const type = searchParams.get('type') as EmailOtpType | null
   const code = searchParams.get('code')
   let next = searchParams.get('next') ?? '/'
 
@@ -16,14 +19,39 @@ export async function GET(request: Request) {
   const proto = request.headers.get('x-forwarded-proto') || (host?.includes('localhost') ? 'http' : 'https')
   const origin = host ? `${proto}://${host}` : new URL(request.url).origin
 
-  if (code) {
-    const supabase = await createClient()
-    const { error } = await supabase.auth.exchangeCodeForSession(code)
+  const supabase = await createClient()
+
+  // 1. Handle token_hash verification (Magic links, OTP, confirmation emails)
+  if (token_hash && type) {
+    const { error } = await supabase.auth.verifyOtp({
+      type,
+      token_hash,
+    })
+
     if (!error) {
       return NextResponse.redirect(`${origin}${next}`)
     }
+
+    console.error('verifyOtp callback error:', error.message)
+    return NextResponse.redirect(
+      `${origin}/login?message=${encodeURIComponent(error.message || 'Could not verify login link.')}`
+    )
   }
 
-  // return the user to an error page with instructions
+  // 2. Handle PKCE code exchange
+  if (code) {
+    const { error } = await supabase.auth.exchangeCodeForSession(code)
+
+    if (!error) {
+      return NextResponse.redirect(`${origin}${next}`)
+    }
+
+    console.error('exchangeCodeForSession callback error:', error.message)
+    return NextResponse.redirect(
+      `${origin}/login?message=${encodeURIComponent(error.message || 'Could not authenticate with that link.')}`
+    )
+  }
+
+  // 3. Fallback when neither code nor token_hash is present
   return NextResponse.redirect(`${origin}/login?message=Could not login with that link`)
 }
