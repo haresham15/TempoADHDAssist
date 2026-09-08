@@ -2,11 +2,14 @@
 -- Run this entire file in your Supabase SQL Editor.
 -- It is 100% idempotent: safe to run on both brand-new and pre-existing databases.
 
+-- Enable pgvector extension for semantic similarity search
+create extension if not exists vector;
+
 -- ==========================================================
 -- 1. TABLE DEFINITIONS
 -- ==========================================================
 
--- RSD Communication Buffer Logs
+-- RSD Communication Buffer Logs (with 768-dim semantic embedding)
 create table if not exists public.rsd_logs (
   id uuid default gen_random_uuid() primary key,
   created_at timestamp with time zone default timezone('utc'::text, now()) not null,
@@ -14,7 +17,8 @@ create table if not exists public.rsd_logs (
   original_message text not null,
   neutral_translation text not null,
   relationship_category text not null default 'general',
-  distortions jsonb not null default '{}'::jsonb
+  distortions jsonb not null default '{}'::jsonb,
+  embedding vector(768) null
 );
 
 -- Task Chunker Steps (Text & Spatial)
@@ -226,3 +230,52 @@ drop policy if exists "Allow delete own predictions" on public.predictions;
 create policy "Allow delete own predictions" on public.predictions 
   for delete 
   using (auth.uid() is not null and user_id = auth.uid());
+
+-- ==========================================================
+-- 9. PGVECTOR SEMANTIC RETRIEVAL (RAG FOR RSD REFLECTIONS)
+-- ==========================================================
+
+-- Ensure embedding column exists on pre-existing databases
+alter table public.rsd_logs add column if not exists embedding vector(768) null;
+
+-- Vector cosine similarity index
+create index if not exists rsd_logs_embedding_idx on public.rsd_logs 
+  using ivfflat (embedding vector_cosine_ops) with (lists = 100);
+
+-- RPC Stored Procedure: Match similar past RSD reflections
+create or replace function public.match_rsd_logs (
+  query_embedding vector(768),
+  match_threshold float default 0.55,
+  match_count int default 3,
+  p_user_id uuid default null
+)
+returns table (
+  id uuid,
+  created_at timestamp with time zone,
+  original_message text,
+  neutral_translation text,
+  relationship_category text,
+  distortions jsonb,
+  similarity float
+)
+language plpgsql
+stable
+as $$
+begin
+  return query
+  select
+    rsd_logs.id,
+    rsd_logs.created_at,
+    rsd_logs.original_message,
+    rsd_logs.neutral_translation,
+    rsd_logs.relationship_category,
+    rsd_logs.distortions,
+    (1 - (rsd_logs.embedding <=> query_embedding))::float as similarity
+  from public.rsd_logs
+  where rsd_logs.embedding is not null
+    and (p_user_id is null or rsd_logs.user_id = p_user_id)
+    and (1 - (rsd_logs.embedding <=> query_embedding)) > match_threshold
+  order by rsd_logs.embedding <=> query_embedding
+  limit match_count;
+end;
+$$;

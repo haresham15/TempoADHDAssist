@@ -13,10 +13,12 @@ import {
   HeartHandshake,
   ShieldCheck,
   Heart,
-  Edit3
+  Edit3,
+  Compass
 } from "lucide-react";
 import { useTempo } from "@/lib/TempoContext";
 import { saveLocalPrediction, PredictedOutcome } from "@/lib/predictions";
+import type { SimilarReflection } from "@/lib/embeddings";
 import styles from "./page.module.css";
 
 interface RsdResult {
@@ -46,6 +48,29 @@ export default function Triggered() {
   const [saved, setSaved] = useState(false);
   const [selectedPrediction, setSelectedPrediction] = useState<PredictedOutcome | null>(null);
   const [predictionLogged, setPredictionLogged] = useState(false);
+  const [similarReflections, setSimilarReflections] = useState<SimilarReflection[]>([]);
+  const [similarLoading, setSimilarLoading] = useState(false);
+
+  const fetchSimilarReflections = async (query: string) => {
+    setSimilarLoading(true);
+    try {
+      const res = await fetch("/api/rsd-buffer/similar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: query, limit: 3 }),
+      });
+      if (res.ok) {
+        const simData = await res.json();
+        if (Array.isArray(simData.similar)) {
+          setSimilarReflections(simData.similar);
+        }
+      }
+    } catch (err) {
+      console.warn("Semantic retrieval lookup error:", err);
+    } finally {
+      setSimilarLoading(false);
+    }
+  };
 
   const handlePasteClipboard = async () => {
     try {
@@ -69,6 +94,7 @@ export default function Triggered() {
     setIsCrisis(false);
     setCopied(false);
     setSaved(false);
+    setSimilarReflections([]);
 
     try {
       const response = await fetch("/api/rsd-buffer", {
@@ -98,6 +124,9 @@ export default function Triggered() {
         relationshipAnchor: data.relationshipAnchor,
         userReframe: tryFirst && userDraft.trim() ? userDraft.trim() : undefined,
       });
+
+      // Semantic pgvector retrieval for related emotional memories
+      fetchSimilarReflections(trimmed);
     } catch (err: unknown) {
       if (err instanceof Error) {
         setError(err.message || "An unexpected error occurred.");
@@ -201,6 +230,8 @@ export default function Triggered() {
     setSaved(false);
     setSelectedPrediction(null);
     setPredictionLogged(false);
+    setSimilarReflections([]);
+    setSimilarLoading(false);
   };
 
   const relationshipOptions = [
@@ -468,6 +499,68 @@ export default function Triggered() {
                 rows={4}
               />
             </div>
+          </div>
+
+          {/* 4. Semantic Retrieval: Past Moments That Felt Like This (pgvector) */}
+          <div className={styles.semanticDrawer}>
+            <div className={styles.semanticHeader}>
+              <div className={styles.semanticKickerRow}>
+                <span className={styles.semanticKicker}>
+                  <Compass size={12} />
+                  pgvector Semantic Retrieval
+                </span>
+                {similarReflections.length > 0 && (
+                  <span className={styles.semanticCountBadge}>
+                    {similarReflections.length} related {similarReflections.length === 1 ? "moment" : "moments"}
+                  </span>
+                )}
+              </div>
+              <h3 className={styles.semanticTitle}>Past moments that felt like this</h3>
+              <p className={styles.semanticSubtitle}>
+                Dense vector cosine similarity matches against your reflection history to anchor you when spiral triggers repeat.
+              </p>
+            </div>
+
+            {similarLoading ? (
+              <div className={styles.semanticLoading}>
+                <RefreshCw size={14} className={styles.spinIcon} />
+                <span>Searching semantic vector index...</span>
+              </div>
+            ) : similarReflections.length > 0 ? (
+              <div className={styles.semanticList}>
+                {similarReflections.map((item) => (
+                  <div key={item.id} className={styles.semanticItem}>
+                    <div className={styles.semanticItemTop}>
+                      <div className={styles.semanticBadges}>
+                        <span className={styles.semanticScore}>
+                          {Math.round(item.similarity * 100)}% match
+                        </span>
+                        {item.relationshipCategory && item.relationshipCategory !== "general" && (
+                          <span className={styles.semanticTag}>{item.relationshipCategory}</span>
+                        )}
+                        {item.pattern && (
+                          <span className={styles.semanticPatternTag}>{item.pattern}</span>
+                        )}
+                      </div>
+                    </div>
+                    <div className={styles.semanticQuotes}>
+                      <div className={styles.semanticTriggerQuote}>
+                        <span className={styles.quoteLabel}>Past trigger:</span>
+                        <p>&ldquo;{item.originalMessage}&rdquo;</p>
+                      </div>
+                      <div className={styles.semanticCalmQuote}>
+                        <span className={styles.quoteLabel}>Calm response:</span>
+                        <p>&ldquo;{item.neutralTranslation}&rdquo;</p>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className={styles.semanticEmpty}>
+                <p>No previous matching triggers found yet. Save this reflection to grow your personal semantic memory bank.</p>
+              </div>
+            )}
           </div>
 
           {/* CBT Behavioral Experiment: Was I right to worry? */}

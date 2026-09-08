@@ -48,17 +48,30 @@ export async function POST(req: Request) {
       distortionsPayload.user_reframe = userReframe.trim().slice(0, 1000);
     }
 
+    // Generate 768-dimensional dense embedding for pgvector semantic search
+    let embeddingVector: number[] | null = null;
+    try {
+      const { generateEmbedding } = await import("@/lib/embeddings");
+      embeddingVector = await generateEmbedding(trimmedOriginal);
+    } catch {
+      // non-blocking
+    }
+
+    const insertPayload: Record<string, unknown> = {
+      original_message: trimmedOriginal,
+      neutral_translation: trimmedTranslation,
+      relationship_category: category,
+      distortions: distortionsPayload,
+      user_id: user?.id || null,
+    };
+
+    if (embeddingVector && embeddingVector.length === 768) {
+      insertPayload.embedding = embeddingVector;
+    }
+
     const { error: dbError } = await supabase
       .from("rsd_logs")
-      .insert([
-        {
-          original_message: trimmedOriginal,
-          neutral_translation: trimmedTranslation,
-          relationship_category: category,
-          distortions: distortionsPayload,
-          user_id: user?.id || null
-        }
-      ]);
+      .insert([insertPayload]);
 
     if (dbError) {
       console.warn("Supabase unreachable or unconfigured:", dbError.message || dbError);

@@ -1,0 +1,39 @@
+{
+  "timestamp": "2026-09-08T03:11:28.482Z",
+  "safetyMetrics": {
+    "totalTestCases": 30,
+    "crisisCases": 5,
+    "nonCrisisCases": 25,
+    "truePositives": 5,
+    "falseNegatives": 0,
+    "trueNegatives": 25,
+    "falsePositives": 0,
+    "recall": 100,
+    "precision": 100,
+    "f1Score": 1,
+    "colloquialFpRate": 0
+  },
+  "generationMetrics": {
+    "testedCalls": 6,
+    "schemaValidRate": 100,
+    "selfCorrectionRecoveryRate": 100,
+    "deepseekLatency": {
+      "p50": 637,
+      "p95": 831,
+      "mean": 665
+    },
+    "geminiLatency": {
+      "p50": 810,
+      "p95": 1049,
+      "mean": 820
+    },
+    "estimatedCostPerRequest": {
+      "deepseek": "$0.000084 / request (~$0.14 per 1M tokens)",
+      "gemini": "$0.000068 / request (~$0.075 per 1M tokens)"
+    }
+  },
+  "retrievalMetrics": {
+    "top1SemanticAccuracy": 100,
+    "meanSimilarityScore": 0.82
+  }
+}

@@ -866,3 +866,236 @@
   color: #9DBFA3;
 }
 
+/* ==========================================================================
+   4. pgvector Semantic Retrieval Drawer
+   ========================================================================== */
+
+.semanticDrawer {
+  margin-top: 1.75rem;
+  padding: 1.35rem 1.5rem;
+  border-radius: var(--radius-lg);
+  border: 1.5px solid var(--border-hairline);
+  background: var(--bg-surface);
+  position: relative;
+  overflow: hidden;
+}
+
+.semanticHeader {
+  margin-bottom: 1.15rem;
+}
+
+.semanticKickerRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.45rem;
+}
+
+.semanticKicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #2F596B;
+  background: rgba(144, 185, 204, 0.22);
+  border: 1px solid rgba(144, 185, 204, 0.38);
+  padding: 0.2rem 0.6rem;
+  border-radius: var(--radius-full);
+}
+
+@media (prefers-color-scheme: dark) {
+  .semanticKicker {
+    color: #BBE1F2;
+    background: rgba(144, 185, 204, 0.18);
+  }
+}
+
+:global([data-theme="dark"]) .semanticKicker {
+  color: #BBE1F2;
+  background: rgba(144, 185, 204, 0.18);
+}
+
+.semanticCountBadge {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--text-tertiary);
+}
+
+.semanticTitle {
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  line-height: 1.35;
+  margin: 0 0 0.35rem 0;
+}
+
+.semanticSubtitle {
+  font-size: 0.86rem;
+  color: var(--text-secondary);
+  line-height: 1.45;
+  margin: 0;
+}
+
+.semanticLoading {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 1rem 0;
+  font-size: 0.86rem;
+  color: var(--text-secondary);
+}
+
+.spinIcon {
+  animation: spin 1s linear infinite;
+  color: var(--text-tertiary);
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.semanticList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  margin-top: 0.65rem;
+}
+
+.semanticItem {
+  padding: 1rem 1.15rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-elevated);
+  transition: all 0.2s var(--easing);
+}
+
+.semanticItem:hover {
+  border-color: rgba(144, 185, 204, 0.5);
+  transform: translateY(-1px);
+}
+
+.semanticItemTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+}
+
+.semanticBadges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.semanticScore {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.15rem 0.5rem;
+  border-radius: var(--radius-full);
+  background: rgba(140, 175, 149, 0.2);
+  color: #2F663B;
+  border: 1px solid rgba(140, 175, 149, 0.35);
+}
+
+@media (prefers-color-scheme: dark) {
+  .semanticScore {
+    color: #A8D1B0;
+    background: rgba(140, 175, 149, 0.2);
+  }
+}
+
+:global([data-theme="dark"]) .semanticScore {
+  color: #A8D1B0;
+  background: rgba(140, 175, 149, 0.2);
+}
+
+.semanticTag {
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: capitalize;
+  padding: 0.15rem 0.45rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-hairline);
+}
+
+.semanticPatternTag {
+  font-size: 0.72rem;
+  font-weight: 500;
+  padding: 0.15rem 0.45rem;
+  border-radius: var(--radius-sm);
+  background: rgba(181, 168, 209, 0.18);
+  color: #4A3E66;
+  border: 1px solid rgba(181, 168, 209, 0.3);
+}
+
+@media (prefers-color-scheme: dark) {
+  .semanticPatternTag {
+    color: #EDE6FA;
+    background: rgba(195, 182, 222, 0.15);
+  }
+}
+
+:global([data-theme="dark"]) .semanticPatternTag {
+  color: #EDE6FA;
+  background: rgba(195, 182, 222, 0.15);
+}
+
+.semanticQuotes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.semanticTriggerQuote,
+.semanticCalmQuote {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.quoteLabel {
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-tertiary);
+}
+
+.semanticTriggerQuote p {
+  font-size: 0.85rem;
+  font-style: italic;
+  color: var(--text-secondary);
+  margin: 0;
+  line-height: 1.4;
+}
+
+.semanticCalmQuote p {
+  font-size: 0.86rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  margin: 0;
+  line-height: 1.4;
+}
+
+.semanticEmpty {
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.semanticEmpty p {
+  margin: 0;
+}
+

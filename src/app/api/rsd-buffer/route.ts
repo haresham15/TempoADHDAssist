@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { parseJsonFromLLM } from "@/lib/utils";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { checkSafety } from "@/lib/safety";
+import { RsdOutputSchema } from "@/lib/schemas";
 
 export const maxDuration = 60; // Allow up to 60s for Vercel Serverless Function
 
@@ -66,7 +67,7 @@ Grounded historical truth: "${defaultAnchor}"
 Include a 1-sentence "relationshipAnchor" in your JSON output grounded in this objective context to dismantle worst-case assumptions.`;
     }
 
-    // 4. Model call with high-availability fallback
+    // 4. Model call with high-availability fallback and Zod self-correction
     const DEEPSEEK_API_KEY = process.env.DEEPSEEK_API_KEY;
     const GEMINI_API_KEY = process.env.GEMINI_API_KEY_TEMPO;
 
@@ -75,7 +76,14 @@ Include a 1-sentence "relationshipAnchor" in your JSON output grounded in this o
     let translation = "";
     let relationshipAnchor: string | null = null;
 
-    // A. Primary: Try DeepSeek
+    const deepseekSystemPrompt = `You are an empathetic communication coach. The user is experiencing Rejection Sensitive Dysphoria (RSD) after reading or drafting a high-emotion message.${memoryContextPrompt}
+Respond in JSON format with:
+1. "emotion": A warm, validating, one-line reflection of the feeling the user is experiencing. Do not use clinical, diagnostic, or therapeutic jargon.
+2. "pattern": A concise (under 10 words), plain-language name for the thinking pattern at work. (e.g., "Your brain jumped to the worst-case version")
+3. "translation": A calmer, clearer, editable rewording of the message that communicates effectively while maintaining calm boundaries.
+4. "relationshipAnchor": A 1-sentence objective grounding reminder based on the relationship history to dismantle catastrophic fear (or null if no relationship context was given).`;
+
+    // A. Primary: Try DeepSeek with Zod Output Validation & Self-Correction Retry
     if (DEEPSEEK_API_KEY) {
       try {
         const response = await fetch("https://api.deepseek.com/chat/completions", {
@@ -87,15 +95,7 @@ Include a 1-sentence "relationshipAnchor" in your JSON output grounded in this o
           body: JSON.stringify({
             model: "deepseek-chat",
             messages: [
-              {
-                role: "system",
-                content: `You are an empathetic communication coach. The user is experiencing Rejection Sensitive Dysphoria (RSD) after reading or drafting a high-emotion message.${memoryContextPrompt}
-Respond in JSON format with:
-1. "emotion": A warm, validating, one-line reflection of the feeling the user is experiencing. Do not use clinical, diagnostic, or therapeutic jargon.
-2. "pattern": A concise (under 10 words), plain-language name for the thinking pattern at work. (e.g., "Your brain jumped to the worst-case version")
-3. "translation": A calmer, clearer, editable rewording of the message that communicates effectively while maintaining calm boundaries.
-4. "relationshipAnchor": A 1-sentence objective grounding reminder based on the relationship history to dismantle catastrophic fear (or null if no relationship context was given).`
-              },
+              { role: "system", content: deepseekSystemPrompt },
               { role: "user", content: message }
             ],
             response_format: { type: "json_object" },
@@ -107,7 +107,49 @@ Respond in JSON format with:
         if (response.ok) {
           const data = await response.json();
           const content = data.choices?.[0]?.message?.content || "{}";
-          const rsdData = parseJsonFromLLM(content);
+          let rsdData = parseJsonFromLLM(content);
+
+          // Zod Schema Validation
+          const zodValidation = RsdOutputSchema.safeParse(rsdData);
+          if (!zodValidation.success) {
+            const issues = zodValidation.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
+            console.warn("DeepSeek output failed Zod validation, executing self-correction retry loop:", issues);
+
+            // Self-correction 1-turn retry
+            try {
+              const retryResponse = await fetch("https://api.deepseek.com/chat/completions", {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  "Authorization": `Bearer ${DEEPSEEK_API_KEY}`,
+                },
+                body: JSON.stringify({
+                  model: "deepseek-chat",
+                  messages: [
+                    { role: "system", content: deepseekSystemPrompt },
+                    { role: "user", content: message },
+                    { role: "assistant", content },
+                    { role: "user", content: `Your previous response failed schema validation: [${issues}]. Output strictly valid JSON conforming to the schema.` }
+                  ],
+                  response_format: { type: "json_object" },
+                  max_tokens: 450,
+                  temperature: 0.1
+                })
+              });
+
+              if (retryResponse.ok) {
+                const retryData = await retryResponse.json();
+                const retryContent = retryData.choices?.[0]?.message?.content || "{}";
+                const retryParsed = parseJsonFromLLM(retryContent);
+                if (RsdOutputSchema.safeParse(retryParsed).success) {
+                  rsdData = retryParsed;
+                }
+              }
+            } catch (retryErr) {
+              console.warn("DeepSeek self-correction retry failed:", retryErr);
+            }
+          }
+
           if (rsdData.emotion) emotion = rsdData.emotion.trim();
           if (rsdData.pattern) pattern = rsdData.pattern.trim();
           if (rsdData.translation) translation = rsdData.translation.trim();
@@ -120,7 +162,7 @@ Respond in JSON format with:
       }
     }
 
-    // B. Secondary Fallback: Gemini 3.5 Flash Lite
+    // B. Secondary Fallback: Gemini 3.5 Flash Lite with Zod Output Validation
     if ((!emotion || !translation) && GEMINI_API_KEY) {
       try {
         const geminiPrompt = `You are an empathetic communication coach for someone experiencing ADHD Rejection Sensitive Dysphoria.${memoryContextPrompt}
@@ -153,7 +195,41 @@ Output ONLY a JSON object with this exact schema:
           const geminiData = await geminiRes.json();
           const textCandidate = geminiData.candidates?.[0]?.content?.parts?.[0]?.text;
           if (textCandidate) {
-            const parsed = parseJsonFromLLM(textCandidate);
+            let parsed = parseJsonFromLLM(textCandidate);
+            const geminiZod = RsdOutputSchema.safeParse(parsed);
+
+            if (!geminiZod.success) {
+              const issues = geminiZod.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
+              console.warn("Gemini output failed Zod validation, executing self-correction retry:", issues);
+              // Self-correction attempt
+              try {
+                const retryPrompt = `${geminiPrompt}\n\nYour previous JSON failed validation: [${issues}]. Fix and return strictly valid JSON.`;
+                const retryRes = await fetch(
+                  `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${GEMINI_API_KEY}`,
+                  {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      contents: [{ parts: [{ text: retryPrompt }] }],
+                      generationConfig: { temperature: 0.1, maxOutputTokens: 450 }
+                    })
+                  }
+                );
+                if (retryRes.ok) {
+                  const retryGData = await retryRes.json();
+                  const retryText = retryGData.candidates?.[0]?.content?.parts?.[0]?.text;
+                  if (retryText) {
+                    const corrected = parseJsonFromLLM(retryText);
+                    if (RsdOutputSchema.safeParse(corrected).success) {
+                      parsed = corrected;
+                    }
+                  }
+                }
+              } catch (retryErr) {
+                console.warn("Gemini self-correction retry error:", retryErr);
+              }
+            }
+
             if (parsed.emotion) emotion = parsed.emotion.trim();
             if (parsed.pattern) pattern = parsed.pattern.trim();
             if (parsed.translation) translation = parsed.translation.trim();

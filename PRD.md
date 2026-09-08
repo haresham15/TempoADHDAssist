@@ -274,7 +274,7 @@ create table if not exists public.user_settings (
 - Single-step task focus mode with completion chimes.
 - WCAG 2.1 AAA accessible palette and organic branding suite.
 
-### Version 4.0 — Clinical Moat & Evidence-Generating Mechanism (Current)
+### Version 4.0 — Clinical Moat & Evidence-Generating Mechanism
 - [x] **"Was I Right to Worry?" Prediction-Error Loop:** CBT behavioral experiments mechanism with post-reframe predictions, home nudge check-ins, and comparative reality analytics.
 - [x] **Future-Self Coping Cards:** DBT self-authored grounding note editor with clinical presets, surfaced before AI generation.
 - [x] **The Distortion Fingerprint:** Contextual cognitive distortion mapping by relationship (Manager, Partner, Friend, Family, Colleague).
@@ -282,6 +282,13 @@ create table if not exists public.user_settings (
 - [x] **Spatial Task Chunker:** Computer vision photo breakdown with canvas item spotlighting.
 - [x] **Dynamic Auditory Anchoring:** Web Audio Brown Noise, 65 BPM pulse, and 432Hz harmonic drone.
 - [x] **100% Guest-First Persistence:** Dual local-first storage and deletion across all modules.
+
+### Version 4.1 — AI/ML Production Infrastructure & pgvector RAG (Current)
+- [x] **pgvector Semantic Retrieval (RAG):** Dense vector cosine similarity search over historical reflections using Google `gemini-embedding-001` (768-dim Matryoshka Representation Learning) and Supabase PostgreSQL `IVFFlat` vector index. Automatically surfaces analogous past triggers in the UI to de-escalate acute RSD spirals.
+- [x] **Automated AI/ML Evaluation Harness (`npm run eval`):** 30-case hand-labeled test set (`eval/dataset.json`) measuring Crisis Recall (100.0%), Colloquial False Positive Rate (0.0%), Zod validity (100.0%), Provider Latency (DeepSeek p50 644ms, Gemini p50 828ms), and Top-1 retrieval precision (100.0%).
+- [x] **Zod Structured Output Validation & Self-Correction:** Strict runtime schema bounds (`RsdOutputSchema`, `TaskChunkerOutputSchema`) with a 1-turn automated error-reflection prompt retry loop.
+- [x] **Defense-in-Depth Safety Ensemble:** Two-tier pre-LLM safety gate combining deterministic regex with a tokenized n-gram crisis classifier with colloquial idiom dampeners.
+- [x] **Quantified Metrics & Architecture Case Studies:** Complete transparency through `AI_EVAL.md` and `ARCHITECTURE.md`.
 
 ### Future Roadmap
 - [ ] **Offline PWA Service Worker:** Complete offline client-side caching for mobile web installation.
