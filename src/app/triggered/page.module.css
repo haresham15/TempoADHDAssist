@@ -46,18 +46,24 @@
   border-radius: var(--radius-full);
 }
 
+:global([data-theme="light"]) .protocolBadge {
+  color: #352852 !important;
+  background: rgba(181, 168, 209, 0.28) !important;
+  border-color: rgba(181, 168, 209, 0.5) !important;
+}
+
+:global([data-theme="dark"]) .protocolBadge {
+  color: #EDE6FA !important;
+  background: rgba(195, 182, 222, 0.2) !important;
+  border-color: rgba(195, 182, 222, 0.35) !important;
+}
+
 @media (prefers-color-scheme: dark) {
-  .protocolBadge {
+  :global(:not([data-theme="light"])) .protocolBadge {
     color: #EDE6FA;
     background: rgba(195, 182, 222, 0.2);
     border-color: rgba(195, 182, 222, 0.35);
   }
-}
-
-:global([data-theme="dark"]) .protocolBadge {
-  color: #EDE6FA;
-  background: rgba(195, 182, 222, 0.2);
-  border-color: rgba(195, 182, 222, 0.35);
 }
 
 .header {

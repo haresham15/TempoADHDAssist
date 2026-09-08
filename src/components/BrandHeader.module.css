@@ -69,33 +69,39 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  background: rgba(181, 168, 209, 0.22);
-  border: 1px solid rgba(181, 168, 209, 0.45);
-  color: #4A3E66;
+  background: rgba(181, 168, 209, 0.28);
+  border: 1px solid rgba(181, 168, 209, 0.5);
+  color: #352852;
   font-size: 0.8125rem;
-  font-weight: 500;
+  font-weight: 600;
   padding: 0.35rem 0.75rem;
   border-radius: var(--radius-full);
   cursor: pointer;
   transition: all 0.2s var(--easing);
 }
 
+:global([data-theme="light"]) .plusBadgeBtn {
+  color: #352852 !important;
+  background: rgba(181, 168, 209, 0.28) !important;
+  border-color: rgba(181, 168, 209, 0.5) !important;
+}
+
+:global([data-theme="dark"]) .plusBadgeBtn {
+  color: #EDE6FA !important;
+  background: rgba(195, 182, 222, 0.2) !important;
+  border-color: rgba(195, 182, 222, 0.35) !important;
+}
+
 @media (prefers-color-scheme: dark) {
-  .plusBadgeBtn {
+  :global(:not([data-theme="light"])) .plusBadgeBtn {
     color: #EDE6FA;
     background: rgba(195, 182, 222, 0.2);
     border-color: rgba(195, 182, 222, 0.35);
   }
 }
 
-:global([data-theme="dark"]) .plusBadgeBtn {
-  color: #EDE6FA;
-  background: rgba(195, 182, 222, 0.2);
-  border-color: rgba(195, 182, 222, 0.35);
-}
-
 .plusBadgeBtn:hover {
-  background: rgba(181, 168, 209, 0.35);
+  background: rgba(181, 168, 209, 0.4);
   transform: translateY(-1px);
 }
 
