@@ -37,7 +37,6 @@ export default function BodyDoublingSyndicate({ className = "", cadence: initial
 
   useEffect(() => {
     startRef.current = Date.now();
-    setTick(0);
     const id = setInterval(() => setTick(Date.now() - startRef.current), 250);
     return () => clearInterval(id);
   }, [cadence]);
@@ -94,8 +93,8 @@ export default function BodyDoublingSyndicate({ className = "", cadence: initial
   }, []);
 
   return (
-    <div className={`${styles.syndicateWrapper} ${className}`} role="status" aria-live="polite">
-      <div className={styles.presenceStrip} title="Anonymous co-working syndicate. Zero chat, zero video.">
+    <div className={`${styles.syndicateWrapper} ${className}`}>
+      <div className={styles.presenceStrip} role="status" aria-live="polite" title="Anonymous co-working syndicate. Zero chat, zero video.">
         <Users size={12} className={styles.usersIcon} />
         <span className={styles.statusDot} aria-hidden="true" />
         <span className={styles.countText}>
@@ -104,7 +103,7 @@ export default function BodyDoublingSyndicate({ className = "", cadence: initial
           <span>Ambient Body Doubling</span>
         </span>
       </div>
-      <div className={styles.breath}>
+      <div className={styles.breath} aria-live="off">
         <div className={styles.toggle} role="group" aria-label="Breathing cadence">
           {(Object.keys(CADENCE_LABELS) as Cadence[]).map((c) => (
             <button
@@ -112,7 +111,10 @@ export default function BodyDoublingSyndicate({ className = "", cadence: initial
               type="button"
               className={styles.toggleBtn}
               aria-pressed={cadence === c}
-              onClick={() => setCadence(c)}
+              onClick={() => {
+                setTick(0);
+                setCadence(c);
+              }}
             >
               {CADENCE_LABELS[c]}
             </button>
@@ -130,7 +132,7 @@ export default function BodyDoublingSyndicate({ className = "", cadence: initial
           </div>
         </div>
       </div>
-      {recentEvent && <div className={styles.subtleEvent}>{recentEvent}</div>}
+      {recentEvent && <div className={styles.subtleEvent} role="status" aria-live="polite">{recentEvent}</div>}
     </div>
   );
 }
