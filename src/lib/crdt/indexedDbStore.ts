@@ -42,7 +42,7 @@ export interface QueuedMutation {
 }
 
 const DB_NAME = "tempo_v2_local_first_db";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 class IndexedDBStore {
   private dbPromise: Promise<IDBDatabase> | null = null;
@@ -73,6 +73,10 @@ class IndexedDBStore {
         if (!db.objectStoreNames.contains("mutation_queue")) {
           const queueStore = db.createObjectStore("mutation_queue", { keyPath: "id" });
           queueStore.createIndex("queued_at", "queued_at", { unique: false });
+        }
+
+        if (!db.objectStoreNames.contains("user_prefs")) {
+          db.createObjectStore("user_prefs", { keyPath: "key" });
         }
       };
 
@@ -226,6 +230,27 @@ class IndexedDBStore {
         store.delete(id);
       }
 
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
+  /** Reads a local preference (v5.1 user_prefs store). */
+  async getPref<T>(key: string): Promise<T | undefined> {
+    const db = await this.getDB();
+    return new Promise((resolve, reject) => {
+      const req = db.transaction("user_prefs", "readonly").objectStore("user_prefs").get(key);
+      req.onsuccess = () => resolve((req.result as { key: string; value: T } | undefined)?.value);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  /** Writes a local preference (v5.1 user_prefs store). */
+  async putPref(key: string, value: unknown): Promise<void> {
+    const db = await this.getDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction("user_prefs", "readwrite");
+      tx.objectStore("user_prefs").put({ key, value });
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
     });

@@ -11,7 +11,8 @@
     "eval:redteam": "npx --yes tsx scripts/run_redteam.ts",
     "eval:ratelimit": "npx --yes tsx scripts/test_shared_rate_limit.ts",
     "eval:trace": "npx --yes tsx scripts/test_pipeline_trace.ts",
-    "test:ci": "npm run eval && npm run eval:redteam && npm run eval:ratelimit && npm run eval:trace"
+    "test:v51": "npx --yes tsx scripts/test_v51_units.ts",
+    "test:ci": "npm run eval && npm run eval:redteam && npm run eval:ratelimit && npm run eval:trace && npm run test:v51"
   },
   "dependencies": {
     "@google/generative-ai": "^0.24.1",
