@@ -72,3 +72,32 @@ def test_session_init_frame_switches_mode():
     types = [f["type"] for f in frames]
     assert sum(1 for t in types if t in REPLAY_SUPPRESSED_EVENTS) == 0
     assert types.count("SENTIMENT_SHIFT") >= 1
+
+
+def test_invalid_session_init_returns_error():
+    with client.websocket_connect("/ws/v2/voice-stream?user_id=test-user") as ws:
+        ws.receive_json()  # SESSION_INITIALIZED
+        ws.send_json({"type": "session_init", "session_mode": "replay_vault"})  # no client_id
+
+        error_frame = ws.receive_json()
+        assert error_frame["type"] == "ERROR"
+        assert error_frame["code"] == "invalid_session_init"
+
+        ws.send_json({"type": "PING"})
+        assert ws.receive_json()["type"] == "PONG"
+
+
+def test_replay_vault_mode_is_sticky():
+    with client.websocket_connect("/ws/v2/voice-stream?user_id=test-user&session_mode=replay_vault") as ws:
+        ws.receive_json()  # SESSION_INITIALIZED
+        ws.send_json({
+            "type": "session_init",
+            "client_id": "test-client",
+            "session_mode": "open_vent",
+        })
+
+        frames = _send_chunk_and_flush(ws)
+
+    types = [f["type"] for f in frames]
+    assert sum(1 for t in types if t in REPLAY_SUPPRESSED_EVENTS) == 0
+    assert types.count("SENTIMENT_SHIFT") >= 1

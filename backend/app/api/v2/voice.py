@@ -81,7 +81,9 @@ async def voice_stream_endpoint(
                             "code": "invalid_session_init"
                         }))
                         continue
-                    processor.session_mode = init.session_mode
+                    # replay_vault is sticky for the session: an open_vent init cannot downgrade it.
+                    if processor.session_mode != "replay_vault":
+                        processor.session_mode = init.session_mode
 
                 elif msg_type == "AUDIO_BASE64_FRAME":
                     raw_b64 = payload.get("data", "")
