@@ -132,7 +132,7 @@ export default function BodyDoublingSyndicate({ className = "", cadence: initial
           </div>
         </div>
       </div>
-      {recentEvent && <div className={styles.subtleEvent} role="status" aria-live="polite">{recentEvent}</div>}
+      <div className={styles.subtleEvent} role="status" aria-live="polite">{recentEvent}</div>
     </div>
   );
 }

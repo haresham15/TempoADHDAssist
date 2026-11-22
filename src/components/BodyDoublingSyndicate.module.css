@@ -60,6 +60,12 @@
   animation: fadeIn 0.25s ease forwards;
 }
 
+.subtleEvent:empty {
+  margin-top: -4px;
+  height: 0;
+  overflow: hidden;
+}
+
 @media (prefers-color-scheme: dark) {
   .subtleEvent {
     color: #9DBFA3;
