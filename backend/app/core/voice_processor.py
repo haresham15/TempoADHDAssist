@@ -9,12 +9,15 @@ import asyncio
 import json
 import re
 import uuid
-from typing import Any, AsyncGenerator, Dict, List, Optional, Tuple
+from typing import Any, AsyncGenerator, Dict, List, Literal, Optional, Tuple
 
 from backend.app.core.semantic_cache import compute_fast_embedding, cosine_similarity
 
 
 # Historical episodic memory store (in-memory + Supabase pgvector mirror)
+# Task-graph events withheld from the client when session_mode == "replay_vault"
+REPLAY_SUPPRESSED_EVENTS = frozenset({"NODE_CREATED", "DEPENDENCY_LINKED", "COMM_DRAFT_QUEUED"})
+
 HISTORICAL_EPISODIC_MEMORIES = [
     {
         "id": "mem-1",
@@ -47,13 +50,22 @@ class StreamingVoiceProcessor:
     and episodic memory linking.
     """
 
-    def __init__(self, session_id: str, user_id: Optional[str] = None):
+    def __init__(
+        self,
+        session_id: str,
+        user_id: Optional[str] = None,
+        session_mode: Literal["open_vent", "replay_vault"] = "open_vent",
+    ):
         self.session_id = session_id
         self.user_id = user_id or "anonymous"
+        self.session_mode = session_mode
         self.rolling_transcript = ""
         self.extracted_node_ids: List[str] = []
         self.last_emitted_sentence_idx = 0
         self.speech_frame_count = 0
+
+    def _is_suppressed(self, event_type: str) -> bool:
+        return self.session_mode == "replay_vault" and event_type in REPLAY_SUPPRESSED_EVENTS
 
     def process_pcm_frame(self, frame_bytes: bytes) -> Dict[str, Any]:
         """
@@ -94,7 +106,7 @@ class StreamingVoiceProcessor:
             self.last_emitted_sentence_idx += 1
 
             new_events = self._extract_intents_from_sentence(sentence)
-            events.extend(new_events)
+            events.extend(ev for ev in new_events if not self._is_suppressed(ev["type"]))
 
             # Check episodic memory linking
             memory_event = self._check_episodic_memory(sentence)
@@ -170,7 +182,8 @@ class StreamingVoiceProcessor:
                     "to_node_id": node_id
                 })
 
-            self.extracted_node_ids.append(node_id)
+            if not self._is_suppressed("NODE_CREATED"):
+                self.extracted_node_ids.append(node_id)
 
         # 3. Communication Draft Detection
         if any(w in lower for w in ["reply to", "email", "slack", "message", "tell my boss", "tell alex", "let them know"]):

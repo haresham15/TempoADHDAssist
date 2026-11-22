@@ -21,7 +21,7 @@ export class VADAudioStreamer {
   private silenceThreshold = 0.015; // Normalized amplitude threshold
   private consecutiveSilenceCount = 0;
 
-  constructor(private wsUrl?: string) {
+  constructor(private wsUrl?: string, private sessionMode?: "open_vent" | "replay_vault") {
     if (!this.wsUrl) {
       if (typeof window !== "undefined") {
         const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
@@ -45,7 +45,11 @@ export class VADAudioStreamer {
 
     // Connect WebSocket
     try {
-      this.ws = new WebSocket(this.wsUrl || "ws://localhost:8000/ws/v2/voice-stream");
+      const baseUrl = this.wsUrl || "ws://localhost:8000/ws/v2/voice-stream";
+      const url = this.sessionMode
+        ? `${baseUrl}${baseUrl.includes("?") ? "&" : "?"}session_mode=${this.sessionMode}`
+        : baseUrl;
+      this.ws = new WebSocket(url);
       this.ws.binaryType = "arraybuffer";
 
       this.ws.onmessage = (ev) => {

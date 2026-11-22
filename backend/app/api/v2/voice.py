@@ -11,27 +11,36 @@ import json
 import uuid
 from typing import Optional
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+from pydantic import ValidationError
 
 from backend.app.core.voice_processor import StreamingVoiceProcessor
+from backend.app.models.schemas import VoiceStreamInitMessage
 
 router = APIRouter(tags=["Streaming Voice Journal"])
 
 
 @router.websocket("/ws/v2/voice-stream")
-async def voice_stream_endpoint(websocket: WebSocket, user_id: Optional[str] = None):
+async def voice_stream_endpoint(
+    websocket: WebSocket,
+    user_id: Optional[str] = None,
+    session_mode: Optional[str] = None,
+):
     """
     Persistent bi-directional WebSocket connection for real-time speech journaling.
+    session_mode (query or session_init frame): "replay_vault" suppresses task-graph events.
     """
     await websocket.accept()
     session_id = f"voice-session-{uuid.uuid4().hex[:8]}"
-    processor = StreamingVoiceProcessor(session_id=session_id, user_id=user_id)
+    mode = session_mode if session_mode in ("open_vent", "replay_vault") else "open_vent"
+    processor = StreamingVoiceProcessor(session_id=session_id, user_id=user_id, session_mode=mode)
 
     # Handshake frame
     await websocket.send_text(json.dumps({
         "type": "SESSION_INITIALIZED",
         "session_id": session_id,
         "protocol": "tempo-v2.0-pcm-vad",
-        "target_sample_rate": 16000
+        "target_sample_rate": 16000,
+        "session_mode": mode
     }))
 
     try:
@@ -62,6 +71,17 @@ async def voice_stream_endpoint(websocket: WebSocket, user_id: Optional[str] = N
                     events = processor.append_transcript_chunk(text_chunk)
                     for ev in events:
                         await websocket.send_text(json.dumps(ev))
+
+                elif msg_type == "session_init":
+                    try:
+                        init = VoiceStreamInitMessage.model_validate(payload)
+                    except ValidationError:
+                        await websocket.send_text(json.dumps({
+                            "type": "ERROR",
+                            "code": "invalid_session_init"
+                        }))
+                        continue
+                    processor.session_mode = init.session_mode
 
                 elif msg_type == "AUDIO_BASE64_FRAME":
                     raw_b64 = payload.get("data", "")

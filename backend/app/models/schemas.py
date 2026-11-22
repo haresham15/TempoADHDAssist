@@ -5,7 +5,7 @@ communication speculation, and streaming telemetry.
 """
 
 from __future__ import annotations
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 from pydantic import BaseModel, Field
 
 
@@ -137,3 +137,15 @@ class CommSpeculateResponse(BaseModel):
     trajectories: CommTrajectories
     cached: bool = False
     latency_ms: float
+
+
+# -------------------------------------------------------------
+# 5. Tempo v5.1 Voice Stream Contracts
+# -------------------------------------------------------------
+
+class VoiceStreamInitMessage(BaseModel):
+    type: Literal["session_init"] = "session_init"
+    client_id: str
+    session_mode: Literal["open_vent", "replay_vault"] = "open_vent"
+    # When session_mode == "replay_vault", pipeline MUST skip emitting:
+    # NODE_CREATED, DEPENDENCY_LINKED, COMM_DRAFT_QUEUED
