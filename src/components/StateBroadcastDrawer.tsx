@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { X, Pencil } from "lucide-react";
 import { useUserPrefs } from "@/lib/userPrefs";
 import { broadcastText } from "@/lib/broadcast";
@@ -10,12 +10,14 @@ import styles from "./StateBroadcastDrawer.module.css";
 interface StateBroadcastDrawerProps {
   open: boolean;
   onClose: () => void;
+  /** Element to refocus on close. Parents set it from event.currentTarget (Safari does not focus buttons on click). */
+  returnFocusRef?: React.RefObject<HTMLElement | null>;
 }
 
 const FOCUSABLE =
   'button:not([disabled]), textarea:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
 
-export default function StateBroadcastDrawer({ open, onClose }: StateBroadcastDrawerProps) {
+export default function StateBroadcastDrawer({ open, onClose, returnFocusRef }: StateBroadcastDrawerProps) {
   const { stateBroadcasts, saveStateBroadcasts } = useUserPrefs();
   const panelRef = useRef<HTMLDivElement>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -23,16 +25,29 @@ export default function StateBroadcastDrawer({ open, onClose }: StateBroadcastDr
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [editError, setEditError] = useState("");
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const editBtnRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+  const focusEditFor = useRef<string | null>(null);
 
   // Focus in on open, back to the trigger on close.
   useEffect(() => {
     if (!open) return;
-    const trigger = document.activeElement as HTMLElement | null;
+    const trigger = returnFocusRef?.current ?? (document.activeElement as HTMLElement | null);
     panelRef.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
     return () => {
       trigger?.focus();
     };
-  }, [open]);
+  }, [open, returnFocusRef]);
+
+  // Focus follows the edit/read swap so the keyboard never falls to <body>.
+  useEffect(() => {
+    if (editingId) {
+      textareaRef.current?.focus();
+    } else if (focusEditFor.current) {
+      editBtnRefs.current.get(focusEditFor.current)?.focus();
+      focusEditFor.current = null;
+    }
+  }, [editingId]);
 
   useEffect(() => {
     if (!toast) return;
@@ -40,29 +55,34 @@ export default function StateBroadcastDrawer({ open, onClose }: StateBroadcastDr
     return () => clearTimeout(t);
   }, [toast]);
 
-  const onKeyDown = useCallback(
-    (e: React.KeyboardEvent) => {
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        e.stopPropagation();
         onClose();
         return;
       }
-      if (e.key !== "Tab" || !panelRef.current) return;
-      const items = Array.from(panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE));
+      const panel = panelRef.current;
+      if (e.key !== "Tab" || !panel) return;
+      const items = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE));
       if (items.length === 0) return;
       const first = items[0];
       const last = items[items.length - 1];
       const active = document.activeElement;
-      if (e.shiftKey && (active === first || !panelRef.current.contains(active))) {
+      if (!panel.contains(active)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      } else if (e.shiftKey && active === first) {
         e.preventDefault();
         last.focus();
-      } else if (!e.shiftKey && (active === last || !panelRef.current.contains(active))) {
+      } else if (!e.shiftKey && active === last) {
         e.preventDefault();
         first.focus();
       }
-    },
-    [onClose]
-  );
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -93,6 +113,7 @@ export default function StateBroadcastDrawer({ open, onClose }: StateBroadcastDr
     }
     try {
       await saveStateBroadcasts(stateBroadcasts.map((c) => (c.id === id ? parsed.data : c)));
+      focusEditFor.current = id;
       setEditingId(null);
     } catch {
       setEditError("Couldn't save that. Try again.");
@@ -108,7 +129,6 @@ export default function StateBroadcastDrawer({ open, onClose }: StateBroadcastDr
         aria-modal="true"
         aria-labelledby="quick-broadcast-title"
         onClick={(e) => e.stopPropagation()}
-        onKeyDown={onKeyDown}
       >
         <div className={styles.header}>
           <h2 id="quick-broadcast-title" className={styles.title}>Quick Broadcast</h2>
@@ -126,6 +146,7 @@ export default function StateBroadcastDrawer({ open, onClose }: StateBroadcastDr
                   <label className={styles.label} htmlFor={`bc-${card.id}`}>{card.label}</label>
                   <textarea
                     id={`bc-${card.id}`}
+                    ref={textareaRef}
                     className={styles.textarea}
                     value={draft}
                     onChange={(e) => setDraft(e.target.value)}
@@ -135,7 +156,7 @@ export default function StateBroadcastDrawer({ open, onClose }: StateBroadcastDr
                   {editError && <p className={styles.error} role="alert">{editError}</p>}
                   <div className={styles.editActions}>
                     <button type="button" className={styles.primaryBtn} onClick={() => saveEdit(card.id)}>Save</button>
-                    <button type="button" className={styles.ghostBtn} onClick={() => setEditingId(null)}>Cancel</button>
+                    <button type="button" className={styles.ghostBtn} onClick={() => { focusEditFor.current = card.id; setEditingId(null); }}>Cancel</button>
                   </div>
                 </div>
               ) : (
@@ -146,6 +167,10 @@ export default function StateBroadcastDrawer({ open, onClose }: StateBroadcastDr
                   </button>
                   <button
                     type="button"
+                    ref={(el) => {
+                      if (el) editBtnRefs.current.set(card.id, el);
+                      else editBtnRefs.current.delete(card.id);
+                    }}
                     className={styles.editBtn}
                     onClick={() => startEdit(card.id, card.text)}
                     aria-label={`Edit ${card.label}`}

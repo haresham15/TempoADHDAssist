@@ -1,7 +1,7 @@
 .backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(18, 21, 23, 0.6);
+  background: color-mix(in srgb, var(--text-primary) 55%, transparent);
   display: flex;
   justify-content: flex-end;
   z-index: 130;

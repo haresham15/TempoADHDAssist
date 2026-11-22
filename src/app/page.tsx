@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useTempo } from "@/lib/TempoContext";
 import { 
@@ -30,6 +30,7 @@ export default function Home() {
   const [seconds, setSeconds] = useState(4);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [broadcastOpen, setBroadcastOpen] = useState(false);
+  const broadcastTriggerRef = useRef<HTMLElement | null>(null);
   const [presenceCount, setPresenceCount] = useState<number>(4);
 
   useEffect(() => {
@@ -122,14 +123,17 @@ export default function Home() {
           <button
             type="button"
             className={styles.broadcastBtn}
-            onClick={() => setBroadcastOpen(true)}
+            onClick={(e) => {
+              broadcastTriggerRef.current = e.currentTarget;
+              setBroadcastOpen(true);
+            }}
             aria-label="Quick Broadcast"
           >
             <Radio size={16} />
           </button>
         </div>
       </header>
-      <StateBroadcastDrawer open={broadcastOpen} onClose={() => setBroadcastOpen(false)} />
+      <StateBroadcastDrawer returnFocusRef={broadcastTriggerRef} open={broadcastOpen} onClose={() => setBroadcastOpen(false)} />
 
       {/* CBT Loop Closing: Was I right to worry? */}
       <PredictionNudgeCard />

@@ -167,6 +167,10 @@ test("broadcastText: share TypeError falls back to clipboard", async () => {
 test("broadcastText: no share, clipboard -> copied", async () => {
   assert.equal(await broadcastText("hello there", { clipboard: { writeText: async () => {} } }), "copied");
 });
+test("broadcastText: no share, clipboard rejects -> failed", async () => {
+  const r = await broadcastText("hello there", { clipboard: { writeText: async () => { throw new Error("denied"); } } });
+  assert.equal(r, "failed");
+});
 test("broadcastText: undefined nav -> failed", async () => {
   assert.equal(await broadcastText("hello there", undefined), "failed");
 });
