@@ -4,8 +4,8 @@ export type LocalVentRecord = {
   transcript: string;
   ai_reply: string;
   session_mode?: string;
-  closure_went_well?: string;
-  closure_next_time?: string;
+  closure_went_well?: string | null;
+  closure_next_time?: string | null;
   locked_until?: string | null;
 };
 

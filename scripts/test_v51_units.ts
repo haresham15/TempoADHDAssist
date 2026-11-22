@@ -106,6 +106,27 @@ test("vent save replay_vault invalid body returns 400", async () => {
   assert.equal(res.status, 400);
 });
 
+test("vent gate: crisis only in transcript", async () => {
+  const res = await ventPOST(
+    new Request("http://localhost:3000/api/vent", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-forwarded-for": "10.4.4.6" },
+      body: JSON.stringify({ save: true, sessionMode: "replay_vault", transcript: "I want to end my life tonight", closureWentWell: "we got through the day" }),
+    })
+  );
+  assert.equal((await res.json()).isCrisis, true);
+});
+test("vent gate: crisis only in closureNextTime", async () => {
+  const res = await ventPOST(
+    new Request("http://localhost:3000/api/vent", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-forwarded-for": "10.4.4.7" },
+      body: JSON.stringify({ save: true, sessionMode: "replay_vault", transcript: "rough night", closureWentWell: "we got through the day", closureNextTime: "I want to end my life tonight" }),
+    })
+  );
+  assert.equal((await res.json()).isCrisis, true);
+});
+
 // ---- append new task sections above this line ----
 
 async function main() {
