@@ -10,6 +10,7 @@ import {
 } from "../src/lib/schemas/v5_1";
 import { getBreathPhase } from "../src/lib/breathCadence";
 import { computeLockedUntil, isSealed, formatSealLabel, vaultSecondsLeft, canSealVault, vaultResponseAction } from "../src/lib/replayVault";
+import { broadcastText } from "../src/lib/broadcast";
 import { POST as ventPOST } from "../src/app/api/vent/route";
 
 type Case = { name: string; fn: () => void | Promise<void> };
@@ -141,6 +142,33 @@ test("vaultResponseAction session guard", () => {
   assert.equal(vaultResponseAction(true, 1, 1), "append");
   assert.equal(vaultResponseAction(true, 1, 2), "discard");
   assert.equal(vaultResponseAction(false, 0, 5), "open_vent");
+});
+
+// ---- Task 6: state broadcast ----
+test("broadcastText: share resolves -> shared", async () => {
+  assert.equal(await broadcastText("hello there", { share: async () => {} }), "shared");
+});
+test("broadcastText: AbortError -> cancelled, clipboard untouched", async () => {
+  let clipboardCalled = false;
+  const r = await broadcastText("hello there", {
+    share: async () => { throw Object.assign(new Error("x"), { name: "AbortError" }); },
+    clipboard: { writeText: async () => { clipboardCalled = true; } },
+  });
+  assert.equal(r, "cancelled");
+  assert.equal(clipboardCalled, false);
+});
+test("broadcastText: share TypeError falls back to clipboard", async () => {
+  const r = await broadcastText("hello there", {
+    share: async () => { throw new TypeError("nope"); },
+    clipboard: { writeText: async () => {} },
+  });
+  assert.equal(r, "copied");
+});
+test("broadcastText: no share, clipboard -> copied", async () => {
+  assert.equal(await broadcastText("hello there", { clipboard: { writeText: async () => {} } }), "copied");
+});
+test("broadcastText: undefined nav -> failed", async () => {
+  assert.equal(await broadcastText("hello there", undefined), "failed");
 });
 
 // ---- append new task sections above this line ----

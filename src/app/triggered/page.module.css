@@ -1105,3 +1105,23 @@
   margin: 0;
 }
 
+
+.broadcastFooter {
+  display: flex;
+  justify-content: center;
+  margin-top: 2rem;
+}
+
+.broadcastTrigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.4rem 1rem;
+  background: transparent;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-full);
+  color: var(--text-primary);
+  font-size: 0.85rem;
+  cursor: pointer;
+}

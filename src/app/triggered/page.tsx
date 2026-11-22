@@ -14,11 +14,13 @@ import {
   ShieldCheck,
   Heart,
   Edit3,
-  Compass
+  Compass,
+  Radio
 } from "lucide-react";
 import { useTempo } from "@/lib/TempoContext";
 import { saveLocalPrediction, PredictedOutcome } from "@/lib/predictions";
 import type { SimilarReflection } from "@/lib/embeddings";
+import StateBroadcastDrawer from "@/components/StateBroadcastDrawer";
 import styles from "./page.module.css";
 
 interface RsdResult {
@@ -35,6 +37,7 @@ const MAX_CHARS = 3000;
 export default function Triggered() {
   const router = useRouter();
   const { copingCard } = useTempo();
+  const [broadcastOpen, setBroadcastOpen] = useState(false);
   const [message, setMessage] = useState("");
   const [relationshipCategory, setRelationshipCategory] = useState("general");
   const [tryFirst, setTryFirst] = useState(false);
@@ -636,6 +639,13 @@ export default function Triggered() {
           {error && <div className={styles.error} role="alert">{error}</div>}
         </section>
       )}
-    </main>
+<footer className={styles.broadcastFooter}>
+<button type="button" className={styles.broadcastTrigger} onClick={() => setBroadcastOpen(true)} aria-label="Quick Broadcast">
+<Radio size={16} />
+<span>Quick Broadcast</span>
+</button>
+</footer>
+<StateBroadcastDrawer open={broadcastOpen} onClose={() => setBroadcastOpen(false)} />
+</main>
   );
 }

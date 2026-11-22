@@ -13,10 +13,12 @@ import {
   Clock, 
   ChevronRight,
   Wind,
-  Cpu
+  Cpu,
+  Radio
 } from "lucide-react";
 import BrandHeader from "@/components/BrandHeader";
 import OnboardingModal from "@/components/OnboardingModal";
+import StateBroadcastDrawer from "@/components/StateBroadcastDrawer";
 import PredictionNudgeCard from "@/components/PredictionNudgeCard";
 import styles from "./page.module.css";
 
@@ -27,6 +29,7 @@ export default function Home() {
   const [breathPhase, setBreathPhase] = useState<"Inhale" | "Hold" | "Exhale" | "Pause">("Inhale");
   const [seconds, setSeconds] = useState(4);
   const [showOnboarding, setShowOnboarding] = useState(false);
+  const [broadcastOpen, setBroadcastOpen] = useState(false);
   const [presenceCount, setPresenceCount] = useState<number>(4);
 
   useEffect(() => {
@@ -116,8 +119,17 @@ export default function Home() {
               </button>
             </div>
           )}
+          <button
+            type="button"
+            className={styles.broadcastBtn}
+            onClick={() => setBroadcastOpen(true)}
+            aria-label="Quick Broadcast"
+          >
+            <Radio size={16} />
+          </button>
         </div>
       </header>
+      <StateBroadcastDrawer open={broadcastOpen} onClose={() => setBroadcastOpen(false)} />
 
       {/* CBT Loop Closing: Was I right to worry? */}
       <PredictionNudgeCard />
