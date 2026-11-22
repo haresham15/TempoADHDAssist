@@ -9,7 +9,7 @@ import {
   DEFAULT_MISSING_DATA_HYPOTHESES,
 } from "../src/lib/schemas/v5_1";
 import { getBreathPhase } from "../src/lib/breathCadence";
-import { computeLockedUntil, isSealed, formatSealLabel } from "../src/lib/replayVault";
+import { computeLockedUntil, isSealed, formatSealLabel, vaultSecondsLeft, canSealVault } from "../src/lib/replayVault";
 import { POST as ventPOST } from "../src/app/api/vent/route";
 
 type Case = { name: string; fn: () => void | Promise<void> };
@@ -125,6 +125,16 @@ test("vent gate: crisis only in closureNextTime", async () => {
     })
   );
   assert.equal((await res.json()).isCrisis, true);
+});
+
+test("vaultSecondsLeft clamps 0..600", () => {
+  assert.equal(vaultSecondsLeft(0, 0), 600);
+  assert.equal(vaultSecondsLeft(0, 601000), 0);
+  assert.equal(vaultSecondsLeft(0, 30500), 570);
+});
+test("canSealVault needs a non-blank transcript", () => {
+  assert.equal(canSealVault(["  ", ""]), false);
+  assert.equal(canSealVault(["", "hi"]), true);
 });
 
 // ---- append new task sections above this line ----

@@ -29,3 +29,14 @@ export function formatSealLabel(lockedUntilIso: string): string {
   });
   return `Sealed until ${t} — loop closed`;
 }
+
+export const VAULT_SECONDS = 600;
+
+export function vaultSecondsLeft(startedAtMs: number, nowMs: number): number {
+  const left = VAULT_SECONDS - Math.floor((nowMs - startedAtMs) / 1000);
+  return Math.max(0, Math.min(VAULT_SECONDS, left));
+}
+
+export function canSealVault(transcripts: string[]): boolean {
+  return transcripts.some((t) => t.trim().length > 0);
+}

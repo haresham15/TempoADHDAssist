@@ -1,9 +1,19 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useTempo } from "@/lib/TempoContext";
 import AudioAnchorControl from "@/components/AudioAnchorControl";
+import BodyDoublingSyndicate from "@/components/BodyDoublingSyndicate";
+import { getAuditoryAnchor } from "@/lib/audioAnchor";
+import {
+  VAULT_SECONDS,
+  vaultSecondsLeft,
+  canSealVault,
+  computeLockedUntil,
+  formatSealLabel,
+  type LocalVentRecord,
+} from "@/lib/replayVault";
 import { 
   ChevronLeft, 
   Mic, 
@@ -40,6 +50,145 @@ export default function Vent() {
   const [writtenText, setWrittenText] = useState("");
   const [recordSeconds, setRecordSeconds] = useState(0);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Replay Vault state
+  const [vaultMode, setVaultMode] = useState(false);
+  const [vaultStart, setVaultStart] = useState(0);
+  const [vaultLeft, setVaultLeft] = useState(VAULT_SECONDS);
+  const [vaultClosing, setVaultClosing] = useState(false);
+  const [wentWell, setWentWell] = useState("");
+  const [nextTime, setNextTime] = useState("");
+  const [sealedUntil, setSealedUntil] = useState<string | null>(null);
+  const [grounding, setGrounding] = useState(false);
+  const [announce, setAnnounce] = useState("");
+  const [vaultNotice, setVaultNotice] = useState("");
+  const vaultModeRef = useRef(false);
+  const vaultTranscriptsRef = useRef<string[]>([]);
+  const vaultReplyRef = useRef("");
+
+  const vaultTicking = vaultMode && !vaultClosing && !sealedUntil;
+
+  const beginClose = useCallback(() => {
+    if (canSealVault(vaultTranscriptsRef.current)) {
+      setVaultClosing(true);
+    } else {
+      vaultModeRef.current = false;
+      setVaultMode(false);
+      setVaultNotice("Nothing to seal \u2014 vault closed.");
+      setTranscript("");
+      setReply("");
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!vaultTicking) return;
+    const id = setInterval(() => {
+      const left = vaultSecondsLeft(vaultStart, Date.now());
+      setVaultLeft(left);
+      if (left === 0) {
+        setAnnounce("Vault time is up");
+        beginClose();
+      }
+    }, 1000);
+    return () => clearInterval(id);
+  }, [vaultTicking, vaultStart, beginClose]);
+
+  const resetVaultState = () => {
+    vaultTranscriptsRef.current = [];
+    vaultReplyRef.current = "";
+    setVaultClosing(false);
+    setWentWell("");
+    setNextTime("");
+    setSealedUntil(null);
+    setGrounding(false);
+    setAnnounce("");
+    setVaultLeft(VAULT_SECONDS);
+    setVaultStart(Date.now());
+  };
+
+  const selectMode = (vault: boolean) => {
+    if (vault === vaultMode) return;
+    if (isRecording) stopRecording();
+    setVaultNotice("");
+    setIsCrisis(false);
+    setTranscript("");
+    setReply("");
+    setWrittenText("");
+    setError("");
+    setSaved(false);
+    resetVaultState();
+    vaultModeRef.current = vault;
+    setVaultMode(vault);
+  };
+
+  const recordVaultVent = (text: string, replyText: string) => {
+    if (text.trim()) vaultTranscriptsRef.current.push(text.trim());
+    vaultReplyRef.current = replyText;
+  };
+
+  const handleSeal = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!wentWell.trim() || saving) return;
+    setSaving(true);
+    setError("");
+    const transcriptAll = vaultTranscriptsRef.current.join("\n\n");
+    const lastReply = vaultReplyRef.current;
+    let lockedUntil: string | null = null;
+    try {
+      const res = await fetch("/api/vent", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          save: true,
+          sessionMode: "replay_vault",
+          transcript: transcriptAll,
+          reply: lastReply,
+          closureWentWell: wentWell.trim(),
+          closureNextTime: nextTime.trim(),
+          lockHours: 8,
+        }),
+      });
+      const data = await res.json();
+      if (data.isCrisis) {
+        setIsCrisis(true);
+        return;
+      }
+      if (!res.ok) throw new Error(data.error || "Could not seal the vault.");
+      lockedUntil = data.lockedUntil || computeLockedUntil(new Date(), 8);
+    } catch (err) {
+      if (err instanceof TypeError) {
+        lockedUntil = computeLockedUntil(new Date(), 8); // offline
+      } else {
+        setError(err instanceof Error ? err.message : "Could not seal the vault.");
+      }
+    } finally {
+      setSaving(false);
+    }
+    if (!lockedUntil) return;
+    try {
+      const raw = localStorage.getItem("tempo_local_vents");
+      const existing = raw ? JSON.parse(raw) : [];
+      const record: LocalVentRecord = {
+        id: "local_vent_" + Date.now(),
+        created_at: new Date().toISOString(),
+        transcript: transcriptAll,
+        ai_reply: lastReply,
+        session_mode: "replay_vault",
+        closure_went_well: wentWell.trim(),
+        closure_next_time: nextTime.trim() || null,
+        locked_until: lockedUntil,
+      };
+      localStorage.setItem("tempo_local_vents", JSON.stringify([record, ...existing]));
+    } catch {
+      // ignore
+    }
+    setSealedUntil(lockedUntil);
+  };
+
+  const startGrounding = () => {
+    getAuditoryAnchor().setMode("brown");
+    setGrounding(true);
+  };
 
   useEffect(() => {
     return () => {
@@ -176,7 +325,9 @@ export default function Vent() {
 
           setTranscript(data.transcript || "");
           setReply(data.reply || "");
-          if (data.transcript) {
+          if (vaultModeRef.current) {
+            recordVaultVent(data.transcript || "", data.reply || "");
+          } else if (data.transcript) {
             setVentContext(data.transcript);
           }
         } catch (err: unknown) {
@@ -226,7 +377,11 @@ export default function Vent() {
 
       setTranscript(writtenText.trim());
       setReply(data.reply || "");
-      setVentContext(writtenText.trim());
+      if (vaultModeRef.current) {
+        recordVaultVent(writtenText.trim(), data.reply || "");
+      } else {
+        setVentContext(writtenText.trim());
+      }
     } catch (err: unknown) {
       if (err instanceof Error) {
         setError(err.message || "An unexpected error occurred.");
@@ -287,6 +442,7 @@ export default function Vent() {
     setIsRecording(false);
     setRecordSeconds(0);
     if (timerRef.current) clearInterval(timerRef.current);
+    if (vaultModeRef.current) resetVaultState();
   };
 
   const formatTimer = (totalSeconds: number) => {
@@ -310,6 +466,38 @@ export default function Vent() {
         <span className={styles.protocolBadge}>
           <Mic size={12} strokeWidth={2.2} /> Sensory Vent
         </span>
+      </div>
+
+      {!isCrisis && (
+        <div className={styles.vaultHeader}>
+          <div className={styles.vaultPill} role="group" aria-label="Vent mode">
+            <button
+              type="button"
+              className={styles.vaultPillBtn}
+              aria-pressed={!vaultMode}
+              onClick={() => selectMode(false)}
+            >
+              Open Vent
+            </button>
+            <button
+              type="button"
+              className={styles.vaultPillBtn}
+              aria-pressed={vaultMode}
+              onClick={() => selectMode(true)}
+            >
+              Replay Vault (10m)
+            </button>
+          </div>
+          {vaultTicking && (
+            <span className={styles.vaultCountdown} aria-live="off">
+              {formatTimer(vaultLeft)} left
+            </span>
+          )}
+          {vaultNotice && <p className={styles.vaultNotice}>{vaultNotice}</p>}
+        </div>
+      )}
+      <div className={styles.srOnly} role="status" aria-live="polite">
+        {announce}
       </div>
 
       {/* 1. Crisis View */}
@@ -341,6 +529,52 @@ export default function Vent() {
               </button>
             </div>
           </div>
+        </section>
+      ) : vaultMode && sealedUntil ? (
+        <section className={styles.vaultPanel}>
+          <p className={styles.vaultSealed}>{formatSealLabel(sealedUntil)}</p>
+          {!grounding ? (
+            <button type="button" className={styles.primaryActionBtn} onClick={startGrounding}>
+              Switch to 6-3-8-3 Grounding
+            </button>
+          ) : (
+            <div className={styles.vaultGrounding}>
+              <BodyDoublingSyndicate cadence="downregulate" />
+              <AudioAnchorControl defaultMode="brown" />
+            </div>
+          )}
+        </section>
+      ) : vaultMode && vaultClosing ? (
+        <section className={styles.vaultPanel}>
+          <form onSubmit={handleSeal} className={styles.vaultForm}>
+            <label className={styles.vaultField}>
+              <span>What went well or stayed intact?</span>
+              <input
+                type="text"
+                className={styles.vaultInput}
+                value={wentWell}
+                onChange={(e) => setWentWell(e.target.value)}
+                required
+              />
+            </label>
+            <label className={styles.vaultField}>
+              <span>One small thing to try next time (optional)?</span>
+              <input
+                type="text"
+                className={styles.vaultInput}
+                value={nextTime}
+                onChange={(e) => setNextTime(e.target.value)}
+              />
+            </label>
+            <button
+              type="submit"
+              className={styles.primaryActionBtn}
+              disabled={saving || !wentWell.trim()}
+            >
+              {saving ? "Sealing..." : "Seal for 8 hours"}
+            </button>
+          </form>
+          {error && <div className={styles.error} role="alert">{error}</div>}
         </section>
       ) : !transcript && !reply ? (
         /* 2. Recording / Input View */
@@ -452,6 +686,12 @@ export default function Vent() {
             </form>
           )}
 
+          {vaultMode && (
+            <button type="button" className={styles.outlineBtn} onClick={beginClose}>
+              Close Loop
+            </button>
+          )}
+
           {error && <div className={styles.error} role="alert">{error}</div>}
         </section>
       ) : (
@@ -471,6 +711,26 @@ export default function Vent() {
             </div>
           </div>
 
+          {vaultMode ? (
+            <div className={styles.actionRow}>
+              <button
+                type="button"
+                className={styles.outlineBtn}
+                onClick={() => {
+                  setTranscript("");
+                  setReply("");
+                  setWrittenText("");
+                }}
+              >
+                <RefreshCw size={14} />
+                <span>Add another vent</span>
+              </button>
+              <button type="button" className={styles.saveBtn} onClick={beginClose}>
+                <Check size={15} />
+                <span>Close Loop</span>
+              </button>
+            </div>
+          ) : (
           <div className={styles.actionRow}>
             <button
               type="button"
@@ -495,6 +755,7 @@ export default function Vent() {
               <span>New vent session</span>
             </button>
           </div>
+          )}
 
           {error && <div className={styles.error} role="alert">{error}</div>}
         </section>
