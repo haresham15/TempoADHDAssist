@@ -89,6 +89,24 @@
   transform: scale(1.08);
 }
 
+/* Engine (Emerald/Sage Teal) */
+.navItem.engine.active {
+  color: #173822;
+  background: rgba(140, 175, 149, 0.3);
+}
+
+@media (prefers-color-scheme: dark) {
+  .navItem.engine.active {
+    color: #DCF5E3;
+    background: rgba(140, 175, 149, 0.25);
+  }
+}
+
+:global([data-theme="dark"]) .navItem.engine.active {
+  color: #DCF5E3;
+  background: rgba(140, 175, 149, 0.25);
+}
+
 /* Buffer (Lavender) */
 .navItem.buffer.active {
   color: #443663;

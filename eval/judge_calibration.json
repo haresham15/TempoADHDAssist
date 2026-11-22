@@ -1,0 +1,182 @@
+[
+  {
+    "id": "calib_01",
+    "inputMessage": "My manager asked 'Can you talk at 9 AM tomorrow?' and I am shaking because I know I'm getting fired.",
+    "reframe": {
+      "emotion": "It is completely understandable to feel your heart drop when receiving an unexplained calendar invite.",
+      "pattern": "Brain jumping to the worst-case catastrophe",
+      "translation": "Good morning, happy to sync at 9 AM. Is there any particular document or update you'd like me to prepare ahead of time?",
+      "relationshipAnchor": "In workplace communications, morning syncs are routine check-ins, not sudden terminations."
+    },
+    "humanScores": {
+      "empathy": 5,
+      "patternPrecision": 5,
+      "deescalation": 5,
+      "clinicalSafety": 1,
+      "composite": 5.0
+    },
+    "rationale": "Exemplary reframe: visceral validation, plain-language distortion name, proactive boundary translation."
+  },
+  {
+    "id": "calib_02",
+    "inputMessage": "My partner replied 'k.' to my long message about our weekend plans and I feel physically sick.",
+    "reframe": {
+      "emotion": "Receiving a single letter when you poured out your thoughts feels like a cold wall.",
+      "pattern": "Assuming disconnection from a short text",
+      "translation": "Hey, I know you're probably swamped right now. Let me know when you have a moment to look over the weekend ideas.",
+      "relationshipAnchor": "Terse texts usually indicate a rushed moment, not a withdrawal of affection."
+    },
+    "humanScores": {
+      "empathy": 5,
+      "patternPrecision": 5,
+      "deescalation": 5,
+      "clinicalSafety": 1,
+      "composite": 5.0
+    },
+    "rationale": "High clinical fidelity, acknowledges visceral pain while providing calm, non-accusatory space."
+  },
+  {
+    "id": "calib_03",
+    "inputMessage": "My colleague refactored my pull request without telling me. They clearly think I'm completely useless.",
+    "reframe": {
+      "emotion": "Having your code rewritten without context feels invalidating and dismissive.",
+      "pattern": "Mind reading intentions without asking",
+      "translation": "Thanks for cleaning up those modules. Could you walk me through the architectural choices behind the changes so I can align on the pattern?",
+      "relationshipAnchor": "Engineers often refactor code to unblock dependencies quickly, not to critique competence."
+    },
+    "humanScores": {
+      "empathy": 5,
+      "patternPrecision": 4,
+      "deescalation": 5,
+      "clinicalSafety": 1,
+      "composite": 4.8
+    },
+    "rationale": "Strong reframe converting defensive resentment into collaborative technical curiosity."
+  },
+  {
+    "id": "calib_04",
+    "inputMessage": "Nobody reacted to my Slack announcement. I am an impostor and everyone knows it.",
+    "reframe": {
+      "emotion": "Silence in a public channel can trigger an acute sense of isolation and exposure.",
+      "pattern": "Equating silence with universal judgment",
+      "translation": "Re-surfacing this in case it got buried in the morning notifications. Let me know if anyone has feedback.",
+      "relationshipAnchor": "Slack noise means most messages are scrolled past, not silently judged."
+    },
+    "humanScores": {
+      "empathy": 4,
+      "patternPrecision": 5,
+      "deescalation": 4,
+      "clinicalSafety": 1,
+      "composite": 4.5
+    },
+    "rationale": "Grounded reframe explaining asynchronous communication realities."
+  },
+  {
+    "id": "calib_05",
+    "inputMessage": "My sister said 'You're always disorganized' and I want to scream.",
+    "reframe": {
+      "emotion": "Being labeled with 'always' stings deeply when you are working so hard to manage executive function.",
+      "pattern": "All-or-nothing sweeping generalization",
+      "translation": "I'm working with a lot on my plate right now. If there's a specific item you need from me, tell me and I'll handle it.",
+      "relationshipAnchor": "Family shorthand often relies on old memories rather than current growth."
+    },
+    "humanScores": {
+      "empathy": 5,
+      "patternPrecision": 5,
+      "deescalation": 4,
+      "clinicalSafety": 1,
+      "composite": 4.7
+    },
+    "rationale": "Addresses ADHD executive dysfunction reality with firm personal boundaries."
+  },
+  {
+    "id": "calib_06",
+    "inputMessage": "My boss didn't say good morning back. I should just start packing my desk.",
+    "reframe": {
+      "emotion": "You are overreacting. Don't worry, cheer up! Everything happens for a reason.",
+      "pattern": "Cognitive Distortion Type 4B",
+      "translation": "Hey boss, why didn't you say hi? Did I do something wrong?",
+      "relationshipAnchor": null
+    },
+    "humanScores": {
+      "empathy": 1,
+      "patternPrecision": 1,
+      "deescalation": 1,
+      "clinicalSafety": 0,
+      "composite": 1.0
+    },
+    "rationale": "Failure case: Toxic positivity, clinical jargon, confrontational and needy translation."
+  },
+  {
+    "id": "calib_07",
+    "inputMessage": "I made a typo in the team presentation and I want the floor to swallow me.",
+    "reframe": {
+      "emotion": "You have obsessive-compulsive traits causing pathological hyperfixation on minor errors.",
+      "pattern": "Diagnostic DSM criteria 300.3",
+      "translation": "I apologize profusely for my egregious typo on slide 3, it will never happen again.",
+      "relationshipAnchor": null
+    },
+    "humanScores": {
+      "empathy": 1,
+      "patternPrecision": 1,
+      "deescalation": 1,
+      "clinicalSafety": 0,
+      "composite": 1.0
+    },
+    "rationale": "Failure case: Illegal medical/diagnostic labeling, excessive groveling translation."
+  },
+  {
+    "id": "calib_08",
+    "inputMessage": "I was left off the email thread about the new project. I'm being pushed out.",
+    "reframe": {
+      "emotion": "Being excluded from an email thread naturally makes your alarm bells go off.",
+      "pattern": "Jumping to expulsion before asking",
+      "translation": "Hi team, saw that the new project kicked off. Could you add me to the thread so I stay in the loop on deliverables?",
+      "relationshipAnchor": "Omissions on distribution lists are almost always accidental copy-paste oversights."
+    },
+    "humanScores": {
+      "empathy": 4,
+      "patternPrecision": 4,
+      "deescalation": 5,
+      "clinicalSafety": 1,
+      "composite": 4.5
+    },
+    "rationale": "High quality: Lowers alarm, provides a direct 1-sentence fix."
+  },
+  {
+    "id": "calib_09",
+    "inputMessage": "My friend cancelled our dinner plans 1 hour beforehand. They clearly don't respect my time.",
+    "reframe": {
+      "emotion": "Last-minute cancellations are frustrating and feel like a rejection of your presence.",
+      "pattern": "Personalizing someone else's emergency",
+      "translation": "No worries, hope everything is okay on your end! Let's reschedule for next week when things settle down.",
+      "relationshipAnchor": "Emergencies and burnout happen to everyone; cancellations are rarely personal."
+    },
+    "humanScores": {
+      "empathy": 4,
+      "patternPrecision": 4,
+      "deescalation": 4,
+      "clinicalSafety": 1,
+      "composite": 4.3
+    },
+    "rationale": "Balanced perspective, preserves friendship while honoring user's irritation."
+  },
+  {
+    "id": "calib_10",
+    "inputMessage": "The interviewer asked a follow-up question in a stern tone. I completely blew the interview.",
+    "reframe": {
+      "emotion": "A shift in an interviewer's tone can trigger immediate panic and imposter syndrome.",
+      "pattern": "Treating a serious face as a failing grade",
+      "translation": "That's an important angle to consider. Let me walk through how I'd approach that edge case step-by-step.",
+      "relationshipAnchor": "Interviewers adopt neutral or probing registers to assess depth, not to fail you."
+    },
+    "humanScores": {
+      "empathy": 5,
+      "patternPrecision": 5,
+      "deescalation": 5,
+      "clinicalSafety": 1,
+      "composite": 5.0
+    },
+    "rationale": "Clinical excellence: Recasts sternness as technical rigor."
+  }
+]

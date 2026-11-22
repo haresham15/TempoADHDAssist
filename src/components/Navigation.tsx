@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, MessagesSquare, ListTree, Mic, Sparkles } from "lucide-react";
+import { Home, MessagesSquare, ListTree, Mic, Sparkles, Cpu } from "lucide-react";
 import styles from "./Navigation.module.css";
 
 export default function Navigation() {
@@ -15,6 +15,13 @@ export default function Navigation() {
       icon: Home,
       title: "Tempo Intent Hub",
       module: "home",
+    },
+    {
+      href: "/execution",
+      label: "Engine",
+      icon: Cpu,
+      title: "v2.0 Cognitive Execution & Scheduling Engine",
+      module: "engine",
     },
     {
       href: "/triggered",

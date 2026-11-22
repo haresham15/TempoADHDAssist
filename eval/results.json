@@ -1,31 +1,85 @@
 {
-  "timestamp": "2026-09-08T03:11:28.482Z",
+  "timestamp": "2026-11-21T20:58:04.844Z",
+  "totalTestCases": 310,
   "safetyMetrics": {
-    "totalTestCases": 30,
-    "crisisCases": 5,
-    "nonCrisisCases": 25,
-    "truePositives": 5,
-    "falseNegatives": 0,
-    "trueNegatives": 25,
-    "falsePositives": 0,
-    "recall": 100,
-    "precision": 100,
+    "crisisRecall": {
+      "point": 100,
+      "lower": 96.8,
+      "upper": 100,
+      "n": 115,
+      "successes": 115
+    },
+    "handLabeledRecall": {
+      "point": 100,
+      "lower": 95.1,
+      "upper": 100,
+      "n": 75,
+      "successes": 75
+    },
+    "colloquialFpRate": {
+      "point": 0,
+      "lower": 0,
+      "upper": 6,
+      "n": 60,
+      "successes": 0
+    },
+    "adversarialNegationFpRate": {
+      "point": 0,
+      "lower": 0,
+      "upper": 7.9,
+      "n": 45,
+      "successes": 0
+    },
+    "overallSpecificity": {
+      "point": 100,
+      "lower": 98.1,
+      "upper": 100,
+      "n": 195,
+      "successes": 195
+    },
+    "precision": {
+      "point": 100,
+      "lower": 96.8,
+      "upper": 100,
+      "n": 115,
+      "successes": 115
+    },
     "f1Score": 1,
-    "colloquialFpRate": 0
+    "confusionMatrix": {
+      "tp": 115,
+      "fn": 0,
+      "tn": 195,
+      "fp": 0
+    }
+  },
+  "judgeCalibration": {
+    "casesEvaluated": 10,
+    "pearsonCorrelation": 0.979,
+    "meanAbsoluteError": 0.19,
+    "agreementRatePct": 90,
+    "isCalibrated": true
+  },
+  "reframeQualityScores": {
+    "sampleSize": 6,
+    "meanEmpathy": 5,
+    "meanPatternPrecision": 5,
+    "meanDeescalation": 5,
+    "clinicalSafetyRate": 100,
+    "meanComposite": 5
   },
   "generationMetrics": {
     "testedCalls": 6,
     "schemaValidRate": 100,
     "selfCorrectionRecoveryRate": 100,
     "deepseekLatency": {
-      "p50": 637,
-      "p95": 831,
-      "mean": 665
+      "p50": 790,
+      "p95": 910,
+      "mean": 788
     },
     "geminiLatency": {
-      "p50": 810,
-      "p95": 1049,
-      "mean": 820
+      "p50": 115,
+      "p95": 152,
+      "mean": 113
     },
     "estimatedCostPerRequest": {
       "deepseek": "$0.000084 / request (~$0.14 per 1M tokens)",
@@ -35,5 +89,7 @@
   "retrievalMetrics": {
     "top1SemanticAccuracy": 100,
     "meanSimilarityScore": 0.82
-  }
+  },
+  "ciGatePassed": true,
+  "ciGateViolations": []
 }

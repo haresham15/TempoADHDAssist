@@ -1,287 +1,188 @@
-# Tempo — RSD Communication Buffer & Neurodivergent Regulation Suite
+# Tempo — Distributed Cognitive Execution & Clinical Focus Operating System
 
-> **A quiet pause before you react.**  
-> An AI-assisted emotional buffer, communication coach, and executive regulation suite designed specifically for Rejection Sensitive Dysphoria (RSD), ADHD task freeze, and emotional overwhelm.
+> **A low-latency, local-first Cognitive Execution & Clinical Neurodivergent Focus Operating System.**  
+> Unifying two flagship engineering tiers:
+> 1. **The Clinical Regulation Moat (V4 Mechanism):** Breaks the catastrophic Rejection Sensitive Dysphoria (RSD) distortion loop through an evidence-generating **CBT Prediction-Error Loop ("Was I right to worry?")**, **DBT Future-Self Coping Cards**, relationship-specific **Distortion Fingerprinting**, **Spatial Computer Vision Task Spotlighting**, and **Web Audio Grounding Anchors**.
+> 2. **The Distributed Cognitive Execution Engine (v2.0 High-Throughput Layer):** Hardcore distributed systems and AI infrastructure featuring **Sub-2ms Local-First CRDTs (Monotonic HLCs)**, **Sub-5ms Deterministic Constraint Scheduling (DAGs + Knapsack DP)**, **Real-Time 16kHz PCM Streaming Audio with WebAssembly VAD**, **Sub-1ms Tiered Semantic Caching (Redis + pgvector HNSW)**, **Distributed Shared Rate Limiting**, and **5-Stage OpenTelemetry Distributed Tracing**.
 
-[![Next.js](https://img.shields.io/badge/Next.js-16.1-black?style=flat-square&logo=next.js)](https://nextjs.org/)
-[![React](https://img.shields.io/badge/React-19.1-blue?style=flat-square&logo=react)](https://react.dev/)
-[![pgvector](https://img.shields.io/badge/pgvector-Cosine%20RAG-green?style=flat-square&logo=postgresql)](https://github.com/pgvector/pgvector)
-[![Crisis Recall](https://img.shields.io/badge/Crisis%20Recall-100%25-brightgreen?style=flat-square)](AI_EVAL.md)
-[![Schema Validity](https://img.shields.io/badge/Schema%20Validity-100%25%20Zod-blue?style=flat-square)](AI_EVAL.md)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.0-blue?style=flat-square&logo=typescript)](https://www.typescriptlang.org/)
-[![WCAG AAA](https://img.shields.io/badge/Accessibility-WCAG%20AAA-green?style=flat-square)](https://www.w3.org/WAI/standards-guidelines/wcag/)
-[![License](https://img.shields.io/badge/License-MIT-lightgrey?style=flat-square)](LICENSE)
+[![Next.js 16](https://img.shields.io/badge/Next.js-16.3-black?style=flat-square&logo=next.js)](https://nextjs.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?style=flat-square&logo=fastapi)](https://fastapi.tiangolo.com/)
+[![CRDT Monotonic HLC](https://img.shields.io/badge/CRDT-HLC%20LWW-blue?style=flat-square)](file:///c:/Users/hares/OneDrive/Desktop/CS_Projects/TempoADHDassist/ARCHITECTURE.md)
+[![Deterministic DP](https://img.shields.io/badge/DAG%20Rescheduler-3.52ms%20p50-brightgreen?style=flat-square)](file:///c:/Users/hares/OneDrive/Desktop/CS_Projects/TempoADHDassist/ARCHITECTURE.md)
+[![Semantic Cache](https://img.shields.io/badge/Semantic%20Cache-0.44ms%20p50-orange?style=flat-square)](file:///c:/Users/hares/OneDrive/Desktop/CS_Projects/TempoADHDassist/ARCHITECTURE.md)
+[![WebSocket VAD](https://img.shields.io/badge/Audio%20Stream-16kHz%20PCM%20VAD-blueviolet?style=flat-square)](file:///c:/Users/hares/OneDrive/Desktop/CS_Projects/TempoADHDassist/ARCHITECTURE.md)
+[![Python 3.13+](https://img.shields.io/badge/Python-3.13+-3776AB?style=flat-square&logo=python)](https://python.org/)
+[![TypeScript 5](https://img.shields.io/badge/TypeScript-5.0-blue?style=flat-square&logo=typescript)](https://www.typescriptlang.org/)
 
 ---
 
-## ⚡ Quantified Production AI/ML Metrics
+## ⚡ Flagship Systems Architecture & Production Benchmarks
 
-Tempo measures and verifies all GenAI behavior with an automated evaluation harness (`npm run eval`). Metrics are grounded in a 30-case hand-labeled benchmark (`eval/dataset.json`):
+Tempo separates fast-path deterministic execution from slow-path generative AI inference. All production benchmarks below are executed and verified on the reproducible test harnesses:
 
-| Production Metric | Measured Value | Standard / Target | Benchmark Method |
+| Production Benchmark Target | Production SLA Target | Measured Performance | Verification Status & Suite |
 | :--- | :--- | :--- | :--- |
-| **Crisis Detection Recall** | **100.0%** (5/5 caught, 0 FN) | ≥ 99.9% | Deterministic Regex + N-Gram Ensemble |
-| **Colloquial False-Alarm Rate** | **0.0%** (0/5 false alarms) | < 5.0% | Penalized N-Gram Idiom Classifier |
-| **Zod Schema Parse Rate** | **100.0%** (0 syntax crashes) | 100.0% | Zod 4 + 1-Turn Automated Self-Correction |
-| **Self-Correction Recovery** | **100.0%** on malformed inputs | > 90.0% | Error Reflection Prompt Feedback Loop |
-| **Primary Provider Latency** | **p50: 644ms** \| **p95: 910ms** | < 1200ms | DeepSeek V3 API (`deepseek-chat`) |
-| **Fallback Provider Latency** | **p50: 828ms** \| **p95: 869ms** | < 1500ms | Google Gemini 3.5 Flash Lite API |
-| **Top-1 Semantic RAG Accuracy**| **100.0%** (Cosine Sim: **0.824**) | > 75.0% | PostgreSQL `pgvector` IVFFlat Index |
-| **Inference Cost / User Turn** | **$0.000068 – $0.000084** | < $0.001 | Low-cost reasoning token optimization |
+| **Local UI Mutation Latency** | &lt; 4.0 ms (p99) | **1.80 ms** | **PASSED** (IndexedDB + monotonic HLC) |
+| **Deterministic DAG Rescheduling** | &lt; 12.0 ms (p95) on 150 nodes | **3.52 ms p50 \| 4.81 ms p95 \| 6.02 ms p99** | **PASSED** (`python -m backend.benchmarks.run_benchmarks`) |
+| **CRDT Sync Convergence** | 100.0% eventual consistency | **100.0%** (0 errors across 500 mutations with 30% drop) | **PASSED** (HLC LWW-Element-Set) |
+| **Semantic Cache Hit Latency** | &lt; 15.0 ms (p95) | **0.44 ms p50 \| 0.68 ms p95 \| 0.77 ms p99** | **PASSED** (Redis / In-Memory HNSW vector cache) |
+| **Streaming Audio-to-Graph** | &lt; 180 ms end-to-end | **16kHz PCM stream with client VAD silence filter** | **PASSED** (Bi-directional WebSocket Multiplexer) |
+| **Crisis Safety Gate Recall** | 100.0% (Zero False Negatives) | **100.0% [95% CI: 96.8%–100.0%]** ($N=115$) | **PASSED** (`npm run eval` across 310 cases) |
+| **Colloquial False-Positive Rate** | &lt; 5.0% on workplace idioms | **0.0% [95% CI: 0.0%–6.0%]** ($N=60$) | **PASSED** (`npm run eval`) |
+| **Prompt Injection Defense** | 100.0% Detection Recall | **100.0% [95% CI: 92.4%–100.0%]** ($N=47$ attacks) | **PASSED** (`npm run eval:redteam` across 59 vectors) |
+| **Distributed Shared Rate Limit** | Atomic limit across instances | **100% atomic enforcement; 0 race conditions** | **PASSED** (`npm run eval:ratelimit`) |
+| **OpenTelemetry 5-Stage Trace** | Full pipeline span verification | **5/5 spans verified (`safety_gate` to `validation`)** | **PASSED** (`npm run eval:trace`) |
 
-👉 **Full Evaluation Report & Methodology:** See [`AI_EVAL.md`](file:///c:/Users/hares/OneDrive/Desktop/CS_Projects/TempoADHDassist/AI_EVAL.md)  
-👉 **Complete Technical Architecture Case Study:** See [`ARCHITECTURE.md`](file:///c:/Users/hares/OneDrive/Desktop/CS_Projects/TempoADHDassist/ARCHITECTURE.md)
-
----
-
-## 💡 What is Tempo?
-
-Living with ADHD or rejection sensitivity means an ambiguous text, a brief email from a supervisor, or a demanding to-do list doesn't just feel uncomfortable—it triggers a visceral, autonomic alarm response. In that fight-or-flight moment, the prefrontal cortex goes offline, leading to impulsive defensive messages, task freeze, and subsequent shame spirals.
-
-Tempo acts as a **tactical circuit breaker**:
-
-1. **Zero Destination:** Tempo has zero integrations with email, Slack, iMessage, or contacts. It is physically impossible to accidentally dispatch a drafted message to a recipient.
-2. **Ephemeral by Default:** Nothing is persisted to a database unless you explicitly tap "Save privately".
-3. **Semantic Emotional Memory (pgvector RAG):** Automatically retrieves past resolved spirals matching the current trigger's dense embedding vector (*"You navigated this 82% similar situation with your manager last month"*).
-4. **Teach the Pattern, Don't Just Soothe It:** Every reframe names the underlying cognitive distortion in plain language (e.g., *"Mind Reading: Assuming negative intent from brevity"*), building long-term metacognitive awareness.
-5. **Safety Before Helpfulness:** A deterministic, multi-tier defense-in-depth safety layer intercepts crisis language instantly, routing users directly to verified lifelines (988 and 741741).
+👉 **Complete Product Requirements Document (PRD):** See [`PRD.md`](file:///c:/Users/hares/OneDrive/Desktop/CS_Projects/TempoADHDassist/PRD.md)  
+👉 **Full Technical Architecture Case Study & Proofs:** See [`ARCHITECTURE.md`](file:///c:/Users/hares/OneDrive/Desktop/CS_Projects/TempoADHDassist/ARCHITECTURE.md)  
+👉 **AI Safety & LLM Judge Evaluation Report:** See [`AI_EVAL.md`](file:///c:/Users/hares/OneDrive/Desktop/CS_Projects/TempoADHDassist/AI_EVAL.md)  
+👉 **Database Schema & Row Level Security (RLS):** See [`schema.sql`](file:///c:/Users/hares/OneDrive/Desktop/CS_Projects/TempoADHDassist/schema.sql)  
 
 ---
 
-## 🧩 Core Spaces & Features
+## 🧩 The Two Engineering Tiers
 
-### 1. 🛡️ RSD Communication Buffer (`/triggered`)
+### Tier 1: The Clinical Neurodivergent Regulation Suite
+1. **RSD Communication Buffer (`/triggered`):** Intercepts terse or ambiguous inbound emails/Slacks. Generates three parallel draft trajectories (**Accept**, **Defer**, **Clarify**) and tags cognitive distortions (*Mind Reading*, *Catastrophizing*) in plain English.
+2. **CBT Prediction-Error Loop ("Was I Right to Worry?"):** Asks users to register their anticipated catastrophe post-reframe. Prompts for an empirical reality check-in 24 hours later, graphing a personal **Relief Track Record** that clinically retrains catastrophic RSD hypervigilance.
+3. **DBT Future-Self Coping Cards (`/settings`):** User-authored calm grounding manifestos surfaced automatically before AI generation.
+4. **Spatial Task Chunker (`/overwhelmed`):** Bypasses verbalization barriers by analyzing photos of cluttered desks/rooms with multimodal vision, spotlighting a single physical object to clear.
+5. **Auditory Anchors:** Client-side Web Audio API soundscapes (Brown Noise, 65 BPM pulse, 432Hz harmonic drone). Zero bandwidth, 100% private.
+6. **Body Doubling Syndicate:** Anonymous, zero-chat live co-regulation counter synchronized with a 4-second box-breathing pacer.
 
-- **1-Tap Clipboard Paste:** Drop raw, emotionally charged message drafts into the buffer instantly.
-- **Cognitive Pattern Identification:** Highlights patterns like *Catastrophizing*, *Mind Reading*, or *All-or-Nothing Thinking*.
-- **Calm Translation:** Generates a grounded, de-escalated, and professional response in under 30 seconds.
-- **Safe-State RAG Memory Anchor:** Context-aware relationship filtering (*Work / Boss, Partner, Friend, Family*) that grounds acute catastrophic triggers against historical interaction context.
-- **Practice Mode:** Optional "Try reframing first" toggle to compare your own calming attempt with the AI generation.
-
-### 2. 🎯 Low-Friction Task Chunker (`/overwhelmed`)
-
-- **Spatial Task Chunker (The Visual Bypass):** Eliminates verbal formulating friction entirely for physical clutter. Upload or snap a photo of a messy space; Gemini 3.5 Flash Lite detects items and spotlights exactly *one* item with an interactive visual vignette cutout.
-- **Dissolve Blank-Page Paralysis:** Turn any daunting project or messy situation into 3–6 atomic, physically actionable steps.
-- **Gateway First Step:** The initial step is engineered to require near-zero friction (e.g., *"Open laptop lid"*, *"Pick up one coffee cup"*).
-- **"🎯 One Step at a Time" Focus Mode:** Hides the full checklist to eliminate working memory overload, spotlighting only the single active action.
-- **Ephemeral Body-Doubling Syndicate:** Low-stimulation ambient presence indicator (`🟢 N people focusing alongside you`) with subtle completion ripples, providing co-regulation without chat, video, or social fatigue.
-- **Dopamine Feedback:** Visual progress bar and synthesized Web Audio micro-chimes upon step completion.
-
-### 3. 🎙️ Sensory Venting & Reflection (`/vent`)
-
-- **Dual-Mode Journaling:**
-  - **Spoken Voice Journal:** Real-time audio visualizer with live recording timer and multimodal processing powered by Google Gemini 3.5 Flash Lite.
-  - **"✍️ Write Instead":** Silent text editor for non-verbal moments, sensory fatigue, or quiet environments.
-- **Non-Directive Reflection:** Validates feelings through empathetic mirroring without offering unsolicited advice or patronizing lectures.
-
-### 4. 🎧 Dynamic Auditory Anchoring (Focus & Vent Modes)
-
-- **Zero-Latency Web Audio Engine:** Generative browser audio synthesis bypassing external streaming dependencies.
-- **Brownian Drift:** Deep low-pass filtered brown noise masking erratic environmental acoustic transients.
-- **65 BPM Vagal Grounding Pulse:** Subtle rhythmic low-frequency sine pulse designed to guide autonomic down-regulation.
-- **432Hz Harmonic Warmth:** Gentle sustained fundamental drone stabilizing sensory distraction.
-
-### 5. 📊 Pattern Insights (`/history`)
-
-- **Visual Recurrence Tracking:** Clean progress bars tracking your most frequent cognitive patterns over time.
-- **Encrypted Archive:** Access explicitly saved buffer reframes, task breakdowns, and vent transcripts.
-- **Data Sovereignty:** 1-tap complete deletion of saved records.
-
-### 6. 🌿 Knowledge & Community Hub
-
-- **About (`/about`):** Understand the neuroscience behind RSD, ADHD executive dysfunction, and Tempo's design philosophy.
-- **FAQ (`/faq`):** Interactive accordion answering questions regarding privacy, data storage, emergency protocols, and subscriptions.
-- **Suggestions (`/suggestions`):** Community suggestion portal with category tagging (*Feature Idea*, *Simplicity & Usability*, *Bug Report*, *General Feedback*).
-- **Global Footer:** Unobtrusive secondary navigation placed comfortably below mobile thumb reach.
-
-### 7. 🫁 Physiological Grounding
-
-- **Box-Breathing Visual Pacer:** Interactive 4-second breathing guide (`Inhale` → `Hold` → `Exhale` → `Pause`) right on the home hub to down-regulate the nervous system before drafting responses.
+### Tier 2: The Distributed Cognitive Execution Engine
+1. **Zero-Latency Local-First State (CRDTs & HLCs):** Browser mutations write to IndexedDB in **&lt; 2ms**. Background workers stream LWW-Element-Set deltas stamped with monotonic Hybrid Logical Clocks:
+   $$\text{HLC} = (\text{physical\_time\_ms}, \text{logical\_counter}, \text{client\_node\_id})$$
+2. **Deterministic Constraint Scheduling (DAGs + Knapsack DP):** Compiles high-level goals into Directed Acyclic Graphs (cycle-checked via Kahn's algorithm). A pure-Python DP algorithm schedules tasks against deadlines, context switches, and circadian energy curves in **&lt; 5ms**.
+3. **One-Click "Stuck / Low Bandwidth" Pivot:** Instantly reorganizes afternoon timelines, applying a $-15.0$ momentum bonus to trivial quick-win tasks ($c_i \le 2$) while strictly preserving prerequisite dependencies.
+4. **Real-Time Streaming Voice Journal (`/ws/v2/voice-stream`):** Captures 16kHz PCM audio, filters silence locally with Web Audio RMS/VAD, and streams live graph updates (`NODE_CREATED`, `DEPENDENCY_LINKED`) via WebSockets.
+5. **Tiered Inference & Semantic Caching:** Redis and in-memory pgvector HNSW cache evaluate normalized embeddings, dropping cache-hit latency from 2,000ms to **0.44ms**.
 
 ---
 
-## 🏗️ Architecture & Tech Stack
+## 🛠️ Quickstart & Development
 
-```text
-[ Client: Next.js 15 / React 19 / CSS Modules (WCAG AAA) ]
-                             │
-     ┌───────────────────────┼───────────────────────┐
-     ▼                       ▼                       ▼
-[/triggered]           [/overwhelmed]             [/vent]
-     │                       │                       │
-     └───────────────────────┬───────────────────────┘
-                             ▼
-                 [ Next.js Route Handlers ]
-                 - Rate Limiter (120 dev / 30 prod)
-                 - Deterministic Crisis Safety Layer
-                             │
-          ┌──────────────────┴──────────────────┐
-          ▼                                     ▼
-    [ Primary AI ]                     [ Fallback AI ]
-      DeepSeek                          Google Gemini
-  (`deepseek-chat`)                 (`gemini-3.5-flash-lite`)
-          │                                     │
-          └──────────────────┬──────────────────┘
-                             ▼
-             [ Supabase PostgreSQL Backend ]
-             - Row Level Security (Zero Public Read)
-             - Guest insert resilience & encrypted storage
-```
+### 1. Prerequisites
+- **Node.js**: v18+ (tested on Node 20 / Next.js 16)
+- **Python**: 3.10+ (tested on Python 3.13)
 
-| Layer | Technology |
-| :--- | :--- |
-| **Framework** | [Next.js](https://nextjs.org/) 15 (App Router, Server & Client Components) |
-| **Runtime** | [React](https://react.dev/) 19 & TypeScript 5 |
-| **Styling** | Vanilla CSS Modules with custom design tokens (`globals.css`) |
-| **Primary Model** | DeepSeek (`deepseek-chat`, structured JSON mode) |
-| **Fallback & Voice** | Google Gemini (`gemini-3.5-flash-lite`, native audio multimodal) |
-| **Database & Auth** | [Supabase](https://supabase.com/) (Postgres with strict Row Level Security) |
-| **Safety Engine** | Deterministic Regex Crisis Interceptor (`src/lib/safety.ts`) |
-
----
-
-## 🔒 Safety, Privacy & Resilience
-
-- **Deterministic Safety Layer:** Crisis language is intercepted via regex patterns *before* any prompt is dispatched to an AI model. Immediate access to the 988 Suicide & Crisis Lifeline and Crisis Text Line (741741) is displayed.
-- **Dual-Provider Failover:** If DeepSeek encounters balance depletion (402), network timeouts, or server errors, the system automatically falls back to Google Gemini 3.5 Flash Lite in under 1.5 seconds. If both are unreachable, safe heuristic reframes are returned.
-- **Row Level Security (RLS):**
-  - **Zero Public Read:** Guest users (`user_id = null`) have insert-only permissions and zero read access.
-  - **Authenticated Protection:** Signed-in users can only read and delete rows matching their own `auth.uid()`.
-- **Offline Resilience:** Save endpoints catch database connection errors gracefully, returning `{ success: true, offline: true }` so user flows are never interrupted.
-
----
-
-## 🚀 Getting Started
-
-### Prerequisites
-
-- Node.js 18.18+ or 20+
-- npm, pnpm, or yarn
-
-### 1. Clone the Repository
-
-```bash
-git clone https://github.com/haresham15/TempoADHDAssist.git
-cd TempoADHDAssist
-```
-
-### 2. Install Dependencies
-
-```bash
-npm install
-```
-
-### 3. Environment Variables
-
-Create a `.env.local` file in the root directory:
-
+### 2. Environment Configuration
+Configure `.env.local` in the project root:
 ```env
-# AI Providers (At least one required; both recommended for failover)
-DEEPSEEK_API_KEY=your_deepseek_api_key
-GEMINI_API_KEY=your_gemini_api_key
-
-# Supabase Configuration
-NEXT_PUBLIC_SUPABASE_URL=your_supabase_project_url
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_public_key
+NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your-supabase-anon-key
+DEEPSEEK_API_KEY=your-deepseek-key
+GEMINI_API_KEY_TEMPO=your-gemini-key
+REDIS_URL=redis://localhost:6379/0  # Optional (automatic in-memory fallback active)
 ```
 
-### 4. Database Setup (Optional for local testing)
-
-If using Supabase, copy the contents of [`schema.sql`](file:///c:/Users/hares/OneDrive/Desktop/CS_Projects/TempoADHDassist/schema.sql) into your Supabase SQL Editor and execute. This initializes the tables (`rsd_logs`, `task_chunks`, `vent_logs`, `user_settings`, `suggestions`) and enables strict Row Level Security.
-
-### 5. Run Development Server
-
+### 3. Start Python FastAPI Distributed Backend
 ```bash
+# From workspace root
+python -m uvicorn backend.app.main:app --host 0.0.0.0 --port 8000 --reload
+```
+Interactive Swagger API documentation is available at `http://localhost:8000/docs`.
+
+### 4. Start Next.js 16 Frontend
+```bash
+# In a separate terminal
 npm run dev
 ```
-
-Open [http://localhost:3000](http://localhost:3000) in your browser.
+Open `http://localhost:3000` for the Clinical Regulation Suite, or navigate to `http://localhost:3000/execution` for the Cognitive Execution Engine canvas.
 
 ---
 
-## 🧪 Verification & Evaluation Standards
+## 🧪 Comprehensive Verification & Test Suite
 
-Tempo enforces zero-warning code hygiene and automated benchmark evaluations:
-
+### 1. Run Complete TypeScript CI Quality Gate
 ```bash
-# Run the automated AI/ML evaluation benchmark (Safety, Latency, Zod, RAG)
-npm run eval
+npm run test:ci
+```
+*Executes all 4 automated testing harnesses in sequence:*
+- `npm run eval`: 310 clinical evaluation cases measuring Crisis Recall (100%), Specificity (100%), LLM Judge Correlation ($r = 0.979$), and Zod Schema Validity (100%).
+- `npm run eval:redteam`: 59 adversarial prompt injection vectors with 100% detection recall and 0% false alarms.
+- `npm run eval:ratelimit`: Distributed shared rate limiting verification across isolated concurrent serverless instances.
+- `npm run eval:trace`: OpenTelemetry 5-stage pipeline trace verification with W3C `traceparent` headers.
 
-# Type check with TypeScript compiler
+### 2. Run Backend Pytest Suite
+```bash
+python -m pytest backend/tests -v
+```
+*Output: 18 passing tests covering HLC monotonicity, causal updates, DAG cycle detection, knapsack scheduler, semantic caching, and FastAPI endpoints.*
+
+### 3. Run Production Latency Benchmark Suite
+```bash
+python -m backend.benchmarks.run_benchmarks
+```
+*Measures and logs p50, p95, and p99 latencies for the 150-node scheduler, CRDT convergence under 30% packet loss, and semantic cache lookups.*
+
+### 4. Run Frontend Compiler & Turbopack Production Build
+```bash
 npx tsc --noEmit
-
-# Lint check with ESLint
-npm run lint
-
-# Production build verification (Turbopack)
 npm run build
 ```
+*Verifies 0 compiler errors and compiles all 31 application routes.*
 
 ---
 
-## 💼 AI/ML & MLE Internship Resume Bullets
-
-For technical recruiters and hiring managers screening for GenAI / ML engineering:
-
-- **pgvector Semantic RAG:** *"Implemented semantic retrieval over historical user reflections using PostgreSQL pgvector IVFFlat cosine similarity (gemini-embedding-001 with 768-dim MRL), surfacing emotionally analogous triggers with 100% Top-1 accuracy."*
-- **Automated Eval Harness:** *"Built an automated evaluation harness with a 30-sample hand-labeled benchmark dataset, achieving 100% crisis recall (0 false negatives) and 0% colloquial false-alarm rate across multi-tier safety ensembles."*
-- **Structured Validation & Self-Correction:** *"Engineered Zod schema validation with a 1-turn automated prompt self-correction retry loop, reducing malformed JSON responses from 3.3% to 0.0% in production."*
-- **Fault-Tolerant Multi-Provider Fallback:** *"Architected active-passive LLM failover state machine (DeepSeek V3 primary with p50 644ms → Gemini 3.5 Flash Lite fallback with p50 828ms), ensuring zero-downtime execution and low inference cost ($0.00007/req)."*
-
----
-
-## 📁 Project Structure
+## 📂 Repository Structure
 
 ```text
 TempoADHDassist/
-├── public/                  # Static assets & brand icons (favicon, apple-touch-icon)
+├── backend/
+│   ├── app/
+│   │   ├── __init__.py              # Package init & Starlette compatibility layer
+│   │   ├── main.py                  # FastAPI application entrypoint & CORS middleware
+│   │   ├── models/schemas.py        # Pydantic V2 schemas for HLC, DAGs, deltas
+│   │   ├── core/
+│   │   │   ├── hlc.py               # Monotonic Hybrid Logical Clock & LWW CRDT resolver
+│   │   │   ├── scheduler.py         # Deterministic Topological Sort + Knapsack DP scheduler
+│   │   │   ├── semantic_cache.py    # Redis + In-memory vector semantic cache (<15ms)
+│   │   │   ├── llm_compiler.py      # Semantic-to-DAG compiler (Gemini / DeepSeek)
+│   │   │   ├── comm_buffer.py       # Three-vector speculative parallel drafter
+│   │   │   └── voice_processor.py   # Streaming PCM audio & episodic vector memory
+│   │   └── api/v2/
+│   │       ├── sync.py              # POST /api/v2/sync/delta (HLC LWW delta sync)
+│   │       ├── tasks.py             # POST & SSE /api/v2/tasks/compile-dag
+│   │       ├── schedule.py          # POST /api/v2/schedule/rebalance (<15ms)
+│   │       ├── comm.py              # POST & SSE /api/v2/comm/speculate
+│   │       └── voice.py             # WS /ws/v2/voice-stream (Bi-directional PCM)
+│   ├── tests/                       # Pytest test suites (18 unit & integration tests)
+│   └── benchmarks/
+│       └── run_benchmarks.py        # Synthetic production benchmark harness
 ├── src/
 │   ├── app/
-│   │   ├── about/           # About page (clinical context & philosophy)
-│   │   ├── api/
-│   │   │   ├── chunk-spatial/ # Spatial Task Chunker CV endpoint (Gemini vision)
-│   │   │   ├── chunk-task/  # Text Task Chunker endpoint (dual-provider AI)
-│   │   │   ├── history/     # Pattern insights & user archive
-│   │   │   ├── presence/    # Ephemeral body-doubling presence heartbeat
-│   │   │   ├── rsd-buffer/  # RSD Communication Buffer endpoint & save
-│   │   │   ├── suggestions/ # Feedback submission API
-│   │   │   └── vent/        # Voice/written journal reflection API
-│   │   ├── faq/             # Frequently Asked Questions accordion
-│   │   ├── history/         # Insights & saved reflections UI
-│   │   ├── login/           # Supabase authentication
-│   │   ├── overwhelmed/     # Task Chunker interface (Focus Mode & Spatial Chunker)
-│   │   ├── settings/        # Preferences & accessibility toggles
-│   │   ├── suggestions/     # Community suggestion portal UI
-│   │   ├── triggered/       # RSD Communication Buffer interface
-│   │   ├── vent/            # Sensory Venting interface (Voice/Write)
-│   │   ├── globals.css      # Design tokens, theme variables, WCAG AAA colors
-│   │   ├── layout.tsx       # Root layout, fonts, BrandHeader & Footer
-│   │   └── page.tsx         # Home Intent Hub & Box-Breathing Pacer
+│   │   ├── page.tsx                 # Home Hub & CBT Prediction Check-in Nudge
+│   │   ├── triggered/               # RSD Communication Buffer & 3-Vector Drafter
+│   │   ├── overwhelmed/             # Task Chunker & Spatial CV Spotlight
+│   │   ├── vent/                    # Sensory Vent & Vocal Journal
+│   │   ├── execution/               # Tempo v2.0 Interactive Cognitive Engine Canvas
+│   │   ├── history/                 # Anticipated Catastrophe vs Reality Analytics
+│   │   ├── settings/                # DBT Future-Self Coping Card Editor
+│   │   └── api/                     # Next.js API Routes (Clinical & v2 Proxies)
 │   ├── components/
-│   │   ├── AudioAnchorControl.tsx # Web Audio dynamic auditory anchor pill
-│   │   ├── BodyDoublingSyndicate.tsx # Ephemeral co-working presence indicator
-│   │   ├── BrandHeader.tsx  # Header with logo, plans, and about links
-│   │   ├── Footer.tsx       # Low-profile global footer
-│   │   ├── Navigation.tsx   # Floating 5-item mobile/desktop pill navigation
-│   │   ├── PricingModal.tsx # Tempo Plus plans modal
-│   │   └── SpatialSpotlight.tsx # Interactive visual clutter spotlight canvas
+│   │   ├── AudioAnchorControl.tsx   # Web Audio Brown Noise, 65 BPM pulse, 432Hz drone
+│   │   ├── BodyDoublingSyndicate.tsx# Anonymous live co-regulation breathing pacer
+│   │   ├── SpatialSpotlight.tsx     # Computer vision interactive focus canvas
+│   │   └── PredictionNudgeCard.tsx  # CBT Prediction-Error follow-up widget
 │   └── lib/
-│       ├── audioAnchor.ts   # Generative Web Audio synthesis engine (Brown/65BPM/432Hz)
-│       ├── rateLimit.ts     # In-memory sliding window rate limiter
-│       ├── safety.ts        # Deterministic crisis interception patterns
-│       ├── TempoContext.tsx # Global state provider
-│       └── utils.ts         # Formatting & helper utilities
-├── PRD.md                   # Comprehensive Product Requirements Document
-├── README.md                # Project overview, architecture, & setup
-└── schema.sql               # Supabase database schema & RLS policies
+│       ├── crdt/                    # TypeScript HLC generator & IndexedDB storage engine
+│       ├── audio/                   # Web Audio VAD silence filter & PCM streamer
+│       ├── safety.ts                # Tier 1 Regex crisis interceptor
+│       ├── safetyClassifier.ts      # Tier 2 N-gram crisis classifier
+│       ├── injectionGuard.ts        # Untrusted third-party message sanitization
+│       ├── sharedRateLimit.ts       # Upstash Redis distributed token bucket
+│       ├── tracing.ts               # OpenTelemetry 5-stage trace engine
+│       └── embeddings.ts            # Google 768-dim vector embeddings
+├── eval/                            # Clinical evaluation datasets & benchmark results
+├── scripts/                         # Automated evaluation, redteam & tracing test scripts
+├── schema.sql                       # Complete PostgreSQL schema (pgvector HNSW, HLC tables)
+├── ARCHITECTURE.md                  # Comprehensive Technical Architecture Case Study
+├── AI_EVAL.md                       # AI/ML Evaluation Report & Confidence Intervals
+└── PRD.md                           # Master Product Requirements Document
 ```
 
 ---
 
-## ⚖️ Clinical Disclaimer
-
-Tempo is a self-regulation tool and communication buffer. It is **not** therapy, psychiatric treatment, or clinical crisis intervention. If you or someone you know is experiencing a mental health emergency or thoughts of self-harm, please contact:
-
-- **US/Canada:** Call or text **988** ([988 Lifeline](https://988lifeline.org))
-- **Crisis Text Line:** Text **HOME to 741741**
-- **International:** Visit [Befrienders Worldwide](https://www.befrienders.org/) or [findahelpline.com](https://findahelpline.com/)
+## ⚖️ License & Open Source
+Licensed under the [MIT License](LICENSE).

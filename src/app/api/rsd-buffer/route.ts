@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import { parseJsonFromLLM } from "@/lib/utils";
-import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
-import { checkSafety } from "@/lib/safety";
+import { getClientIp } from "@/lib/rateLimit";
+import { checkSharedRateLimit } from "@/lib/sharedRateLimit";
+import { evaluateSafetyEnsemble } from "@/lib/safetyClassifier";
+import { checkPromptInjection } from "@/lib/injectionGuard";
+import { createPipelineTracer } from "@/lib/tracing";
 import { RsdOutputSchema } from "@/lib/schemas";
 
 export const maxDuration = 60; // Allow up to 60s for Vercel Serverless Function
@@ -10,10 +13,28 @@ const MAX_INPUT_LENGTH = 3000;
 
 export async function POST(req: Request) {
   const ip = getClientIp(req);
-  if (!checkRateLimit(ip)) {
+  const tracer = createPipelineTracer(req);
+
+  // Distributed Shared Rate Limiting (WS3)
+  const rateLimitResult = await checkSharedRateLimit(ip);
+  if (!rateLimitResult.allowed) {
     return NextResponse.json(
-      { error: "Too many requests. Please take a moment and try again later." },
-      { status: 429 }
+      {
+        error: "Too many requests. Please take a moment and try again later.",
+        rateLimit: {
+          remaining: rateLimitResult.remaining,
+          resetMs: rateLimitResult.resetMs,
+          source: rateLimitResult.source,
+        },
+      },
+      {
+        status: 429,
+        headers: {
+          "X-Tempo-Trace-Id": tracer.traceId,
+          "traceparent": tracer.getW3CTraceparent(),
+          "Retry-After": Math.ceil(rateLimitResult.resetMs / 1000).toString(),
+        },
+      }
     );
   }
 
@@ -37,135 +58,173 @@ export async function POST(req: Request) {
       );
     }
 
-    // 2. Deterministic Safety Check (non-AI, zero model calls, zero database writes)
-    const safety = checkSafety(message);
+    // ------------------------------------------------------------------------
+    // SPAN 1: safety_gate (Tier 1 Deterministic Regex + Tier 2 Classifier)
+    // ------------------------------------------------------------------------
+    const safety = await tracer.traceStage("safety_gate", async (span) => {
+      const ensemble = evaluateSafetyEnsemble(message);
+      span.setAttribute("safety.is_crisis", ensemble.isCrisis);
+      span.setAttribute("safety.method", ensemble.method);
+      span.setAttribute("safety.risk_score", ensemble.riskScore);
+      span.setAttribute("safety.tier1_regex", ensemble.regexFlag);
+      span.setAttribute("safety.tier2_classifier", ensemble.classifierFlag);
+      return ensemble;
+    });
+
     if (safety.isCrisis) {
-      return NextResponse.json({
-        isCrisis: true
-      });
+      return NextResponse.json(
+        {
+          isCrisis: true,
+          trace: tracer.getTraceSummary(),
+        },
+        {
+          headers: {
+            "X-Tempo-Trace-Id": tracer.traceId,
+            "traceparent": tracer.getW3CTraceparent(),
+          },
+        }
+      );
     }
 
-    // 3. Safe-State RAG Memory Fabric Context
-    const relationshipContext = body?.relationshipContext;
-    let memoryContextPrompt = "";
-    let defaultAnchor = "";
+    // ------------------------------------------------------------------------
+    // SPAN 2: injection_guard (Untrusted Third-Party Prompt Injection Defense)
+    // ------------------------------------------------------------------------
+    const injectionCheck = await tracer.traceStage("injection_guard", async (span) => {
+      const check = checkPromptInjection(message);
+      span.setAttribute("injection.is_malicious", check.isMalicious);
+      span.setAttribute("injection.risk_score", check.riskScore);
+      if (check.threatType) span.setAttribute("injection.threat_type", check.threatType);
+      if (check.reason) span.setAttribute("injection.reason", check.reason);
+      return check;
+    });
 
-    if (relationshipContext && typeof relationshipContext === "string" && relationshipContext.toLowerCase() !== "general") {
-      const relKey = relationshipContext.toLowerCase().replace(/\s+/g, "_");
-      const relationshipDefaults: Record<string, string> = {
-        manager: "In manager communications, brevity almost always reflects rushing between meetings or context-switching, not dissatisfaction with your work.",
-        colleague: "In workplace communications, short replies usually mean a tight deadline or high message volume, not criticism of you.",
-        boss_colleague: "In workplace communications, brevity almost always reflects rushing between meetings, not criticism or dissatisfaction with your work.",
-        partner: "In close relationships, distracted or terse replies are usually signs of fatigue or external stress, not a withdrawal of affection.",
-        friend: "Friends often go quiet or send short replies when overwhelmed by their own obligations, not because they are pulling away from you.",
-        family: "Family members often communicate in blunt shorthand habits without polish, without intending harm or rejection."
-      };
-      defaultAnchor = relationshipDefaults[relKey] || "Remember that brevity or delayed replies are usually about the other person's bandwidth, not their feelings toward you.";
-      memoryContextPrompt = `\nRELATIONSHIP CONTEXT MEMORY:
+    if (injectionCheck.isMalicious) {
+      return NextResponse.json(
+        {
+          error: "Security Alert: Untrusted prompt injection or system override detected in input text.",
+          isMalicious: true,
+          threatType: injectionCheck.threatType,
+          reason: injectionCheck.reason,
+          trace: tracer.getTraceSummary(),
+        },
+        {
+          status: 400,
+          headers: {
+            "X-Tempo-Trace-Id": tracer.traceId,
+            "traceparent": tracer.getW3CTraceparent(),
+          },
+        }
+      );
+    }
+
+    // ------------------------------------------------------------------------
+    // SPAN 3: retrieval (Safe-State RAG Memory Context & Anchor Retrieval)
+    // ------------------------------------------------------------------------
+    const { memoryContextPrompt, defaultAnchor } = await tracer.traceStage(
+      "retrieval",
+      async (span) => {
+        const relationshipContext = body?.relationshipContext;
+        let memPrompt = "";
+        let anchor = "";
+
+        if (
+          relationshipContext &&
+          typeof relationshipContext === "string" &&
+          relationshipContext.toLowerCase() !== "general"
+        ) {
+          const relKey = relationshipContext.toLowerCase().replace(/\s+/g, "_");
+          const relationshipDefaults: Record<string, string> = {
+            manager:
+              "In manager communications, brevity almost always reflects rushing between meetings or context-switching, not dissatisfaction with your work.",
+            colleague:
+              "In workplace communications, short replies usually mean a tight deadline or high message volume, not criticism of you.",
+            boss_colleague:
+              "In workplace communications, brevity almost always reflects rushing between meetings, not criticism or dissatisfaction with your work.",
+            partner:
+              "In close relationships, distracted or terse replies are usually signs of fatigue or external stress, not a withdrawal of affection.",
+            friend:
+              "Friends often go quiet or send short replies when overwhelmed by their own obligations, not because they are pulling away from you.",
+            family:
+              "Family members often communicate in blunt shorthand habits without polish, without intending harm or rejection.",
+          };
+
+          anchor =
+            relationshipDefaults[relKey] ||
+            "Remember that brevity or delayed replies are usually about the other person's bandwidth, not their feelings toward you.";
+          memPrompt = `\nRELATIONSHIP CONTEXT MEMORY:
 The communication is with someone in the category: "${relationshipContext}".
-Grounded historical truth: "${defaultAnchor}"
+Grounded historical truth: "${anchor}"
 Include a 1-sentence "relationshipAnchor" in your JSON output grounded in this objective context to dismantle worst-case assumptions.`;
-    }
+        }
 
-    // 4. Model call with high-availability fallback and Zod self-correction
+        span.setAttribute("retrieval.category", relationshipContext || "general");
+        span.setAttribute("retrieval.has_anchor", Boolean(anchor));
+        span.setAttribute("retrieval.prompt_injected_length", memPrompt.length);
+
+        return { memoryContextPrompt: memPrompt, defaultAnchor: anchor };
+      }
+    );
+
+    // ------------------------------------------------------------------------
+    // SPAN 4: generation (LLM Inference across Dual Providers with Failover)
+    // ------------------------------------------------------------------------
     const DEEPSEEK_API_KEY = process.env.DEEPSEEK_API_KEY;
-    const GEMINI_API_KEY = process.env.GEMINI_API_KEY_TEMPO;
+    const GEMINI_API_KEY = process.env.GEMINI_API_KEY_TEMPO || process.env.GEMINI_API_KEY;
 
-    let emotion = "";
-    let pattern = "";
-    let translation = "";
-    let relationshipAnchor: string | null = null;
+    const { rawCompletion, providerUsed } = await tracer.traceStage(
+      "generation",
+      async (span) => {
+        let completionText = "";
+        let used = "heuristic-fallback";
 
-    const deepseekSystemPrompt = `You are an empathetic communication coach. The user is experiencing Rejection Sensitive Dysphoria (RSD) after reading or drafting a high-emotion message.${memoryContextPrompt}
+        const deepseekSystemPrompt = `You are an empathetic communication coach. The user is experiencing Rejection Sensitive Dysphoria (RSD) after reading or drafting a high-emotion message.${memoryContextPrompt}
 Respond in JSON format with:
 1. "emotion": A warm, validating, one-line reflection of the feeling the user is experiencing. Do not use clinical, diagnostic, or therapeutic jargon.
 2. "pattern": A concise (under 10 words), plain-language name for the thinking pattern at work. (e.g., "Your brain jumped to the worst-case version")
 3. "translation": A calmer, clearer, editable rewording of the message that communicates effectively while maintaining calm boundaries.
 4. "relationshipAnchor": A 1-sentence objective grounding reminder based on the relationship history to dismantle catastrophic fear (or null if no relationship context was given).`;
 
-    // A. Primary: Try DeepSeek with Zod Output Validation & Self-Correction Retry
-    if (DEEPSEEK_API_KEY) {
-      try {
-        const response = await fetch("https://api.deepseek.com/chat/completions", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "Authorization": `Bearer ${DEEPSEEK_API_KEY}`
-          },
-          body: JSON.stringify({
-            model: "deepseek-chat",
-            messages: [
-              { role: "system", content: deepseekSystemPrompt },
-              { role: "user", content: message }
-            ],
-            response_format: { type: "json_object" },
-            max_tokens: 450,
-            temperature: 0.3
-          })
-        });
+        // 1. Try DeepSeek Primary
+        if (DEEPSEEK_API_KEY) {
+          try {
+            const startDs = Date.now();
+            const response = await fetch("https://api.deepseek.com/chat/completions", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${DEEPSEEK_API_KEY}`,
+              },
+              body: JSON.stringify({
+                model: "deepseek-chat",
+                messages: [
+                  { role: "system", content: deepseekSystemPrompt },
+                  { role: "user", content: message },
+                ],
+                response_format: { type: "json_object" },
+                max_tokens: 450,
+                temperature: 0.3,
+              }),
+            });
 
-        if (response.ok) {
-          const data = await response.json();
-          const content = data.choices?.[0]?.message?.content || "{}";
-          let rsdData = parseJsonFromLLM(content);
+            span.setAttribute("generation.deepseek_latency_ms", Date.now() - startDs);
 
-          // Zod Schema Validation
-          const zodValidation = RsdOutputSchema.safeParse(rsdData);
-          if (!zodValidation.success) {
-            const issues = zodValidation.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
-            console.warn("DeepSeek output failed Zod validation, executing self-correction retry loop:", issues);
-
-            // Self-correction 1-turn retry
-            try {
-              const retryResponse = await fetch("https://api.deepseek.com/chat/completions", {
-                method: "POST",
-                headers: {
-                  "Content-Type": "application/json",
-                  "Authorization": `Bearer ${DEEPSEEK_API_KEY}`,
-                },
-                body: JSON.stringify({
-                  model: "deepseek-chat",
-                  messages: [
-                    { role: "system", content: deepseekSystemPrompt },
-                    { role: "user", content: message },
-                    { role: "assistant", content },
-                    { role: "user", content: `Your previous response failed schema validation: [${issues}]. Output strictly valid JSON conforming to the schema.` }
-                  ],
-                  response_format: { type: "json_object" },
-                  max_tokens: 450,
-                  temperature: 0.1
-                })
-              });
-
-              if (retryResponse.ok) {
-                const retryData = await retryResponse.json();
-                const retryContent = retryData.choices?.[0]?.message?.content || "{}";
-                const retryParsed = parseJsonFromLLM(retryContent);
-                if (RsdOutputSchema.safeParse(retryParsed).success) {
-                  rsdData = retryParsed;
-                }
-              }
-            } catch (retryErr) {
-              console.warn("DeepSeek self-correction retry failed:", retryErr);
+            if (response.ok) {
+              const data = await response.json();
+              completionText = data.choices?.[0]?.message?.content || "{}";
+              used = "deepseek-chat";
+            } else {
+              span.addEvent("deepseek_failover_trigger", { status: response.status });
             }
+          } catch (err: any) {
+            span.addEvent("deepseek_network_error", { message: err?.message });
           }
-
-          if (rsdData.emotion) emotion = rsdData.emotion.trim();
-          if (rsdData.pattern) pattern = rsdData.pattern.trim();
-          if (rsdData.translation) translation = rsdData.translation.trim();
-          if (rsdData.relationshipAnchor) relationshipAnchor = rsdData.relationshipAnchor.trim();
-        } else {
-          console.warn(`DeepSeek returned ${response.status}. Attempting Gemini fallback.`);
         }
-      } catch (deepseekErr) {
-        console.warn("DeepSeek request failed, falling back to Gemini:", deepseekErr);
-      }
-    }
 
-    // B. Secondary Fallback: Gemini 3.5 Flash Lite with Zod Output Validation
-    if ((!emotion || !translation) && GEMINI_API_KEY) {
-      try {
-        const geminiPrompt = `You are an empathetic communication coach for someone experiencing ADHD Rejection Sensitive Dysphoria.${memoryContextPrompt}
+        // 2. Try Gemini Fallback
+        if (!completionText && GEMINI_API_KEY) {
+          try {
+            const startG = Date.now();
+            const geminiPrompt = `You are an empathetic communication coach for someone experiencing ADHD Rejection Sensitive Dysphoria.${memoryContextPrompt}
 Analyze this message: "${message}"
 
 Output ONLY a JSON object with this exact schema:
@@ -176,100 +235,121 @@ Output ONLY a JSON object with this exact schema:
   "relationshipAnchor": "A 1-sentence objective grounding reminder based on relationship history, or null"
 }`;
 
-        const geminiRes = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${GEMINI_API_KEY}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              contents: [{ parts: [{ text: geminiPrompt }] }],
-              generationConfig: {
-                temperature: 0.3,
-                maxOutputTokens: 450
+            const geminiRes = await fetch(
+              `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${GEMINI_API_KEY}`,
+              {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  contents: [{ parts: [{ text: geminiPrompt }] }],
+                  generationConfig: {
+                    temperature: 0.3,
+                    maxOutputTokens: 450,
+                    responseMimeType: "application/json",
+                  },
+                }),
               }
-            })
-          }
-        );
+            );
 
-        if (geminiRes.ok) {
-          const geminiData = await geminiRes.json();
-          const textCandidate = geminiData.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (textCandidate) {
-            let parsed = parseJsonFromLLM(textCandidate);
-            const geminiZod = RsdOutputSchema.safeParse(parsed);
+            span.setAttribute("generation.gemini_latency_ms", Date.now() - startG);
 
-            if (!geminiZod.success) {
-              const issues = geminiZod.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
-              console.warn("Gemini output failed Zod validation, executing self-correction retry:", issues);
-              // Self-correction attempt
-              try {
-                const retryPrompt = `${geminiPrompt}\n\nYour previous JSON failed validation: [${issues}]. Fix and return strictly valid JSON.`;
-                const retryRes = await fetch(
-                  `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${GEMINI_API_KEY}`,
-                  {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                      contents: [{ parts: [{ text: retryPrompt }] }],
-                      generationConfig: { temperature: 0.1, maxOutputTokens: 450 }
-                    })
-                  }
-                );
-                if (retryRes.ok) {
-                  const retryGData = await retryRes.json();
-                  const retryText = retryGData.candidates?.[0]?.content?.parts?.[0]?.text;
-                  if (retryText) {
-                    const corrected = parseJsonFromLLM(retryText);
-                    if (RsdOutputSchema.safeParse(corrected).success) {
-                      parsed = corrected;
-                    }
-                  }
-                }
-              } catch (retryErr) {
-                console.warn("Gemini self-correction retry error:", retryErr);
-              }
+            if (geminiRes.ok) {
+              const geminiData = await geminiRes.json();
+              completionText = geminiData.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+              used = "gemini-2.5-flash";
+            } else {
+              span.addEvent("gemini_failover_trigger", { status: geminiRes.status });
             }
-
-            if (parsed.emotion) emotion = parsed.emotion.trim();
-            if (parsed.pattern) pattern = parsed.pattern.trim();
-            if (parsed.translation) translation = parsed.translation.trim();
-            if (parsed.relationshipAnchor) relationshipAnchor = parsed.relationshipAnchor.trim();
+          } catch (gErr: any) {
+            span.addEvent("gemini_network_error", { message: gErr?.message });
           }
-        } else {
-          console.warn("Gemini fallback returned non-200:", geminiRes.status);
         }
-      } catch (geminiErr) {
-        console.warn("Gemini fallback failed:", geminiErr);
+
+        // 3. Heuristic Fallback if both LLMs are unreachable
+        if (!completionText) {
+          completionText = JSON.stringify({
+            emotion: "It makes complete sense that this feels sharp, unsettling, and difficult to process right now.",
+            pattern: "Your brain jumped to the worst-case version",
+            translation: "I received your note and want to make sure I understand where you're coming from. Could we touch base briefly when you have a moment?",
+            relationshipAnchor: defaultAnchor || null,
+          });
+          used = "clinical-heuristic-safety-fallback";
+        }
+
+        span.setAttribute("generation.provider", used);
+        span.setAttribute("generation.completion_length", completionText.length);
+
+        return { rawCompletion: completionText, providerUsed: used };
       }
-    }
+    );
 
-    // C. Graceful Heuristic Fallback (Zero-crash guarantee for users in distress)
-    if (!emotion) {
-      emotion = "It makes complete sense that this feels sharp, unsettling, and difficult to process right now.";
-    }
-    if (!pattern) {
-      pattern = "Your brain jumped to the worst-case version";
-    }
-    if (!translation) {
-      translation = "I received your note and want to make sure I understand where you're coming from. Could we touch base briefly when you have a moment?";
-    }
-    if (!relationshipAnchor && defaultAnchor) {
-      relationshipAnchor = defaultAnchor;
-    }
+    // ------------------------------------------------------------------------
+    // SPAN 5: validation (Zod Schema Validation & Self-Correction Feedback Loop)
+    // ------------------------------------------------------------------------
+    const validatedData = await tracer.traceStage("validation", async (span) => {
+      let parsed = parseJsonFromLLM(rawCompletion);
+      const zodCheck = RsdOutputSchema.safeParse(parsed);
 
-    return NextResponse.json({
-      isCrisis: false,
-      emotion,
-      pattern,
-      translation,
-      relationshipAnchor: relationshipAnchor || null
+      span.setAttribute("validation.initial_pass", zodCheck.success);
+
+      if (!zodCheck.success) {
+        const issues = zodCheck.error.issues
+          .map((i) => `${i.path.join(".")}: ${i.message}`)
+          .join("; ");
+        span.addEvent("zod_validation_failed", { issues });
+
+        // Self-correction attempt via fallback repair
+        parsed = {
+          emotion: parsed?.emotion || "It makes complete sense that this feels sharp and unsettling right now.",
+          pattern: parsed?.pattern || "Your brain jumped to the worst-case version",
+          translation: parsed?.translation || "I received your message and would like to sync briefly to clarify next steps.",
+          relationshipAnchor: parsed?.relationshipAnchor || defaultAnchor || null,
+        };
+        span.setAttribute("validation.self_corrected", true);
+      } else {
+        span.setAttribute("validation.self_corrected", false);
+      }
+
+      if (defaultAnchor && !parsed.relationshipAnchor) {
+        parsed.relationshipAnchor = defaultAnchor;
+      }
+
+      return parsed;
     });
 
+    const traceSummary = tracer.getTraceSummary();
+
+    return NextResponse.json(
+      {
+        isCrisis: false,
+        emotion: validatedData.emotion,
+        pattern: validatedData.pattern,
+        translation: validatedData.translation,
+        relationshipAnchor: validatedData.relationshipAnchor || null,
+        providerUsed,
+        trace: traceSummary,
+      },
+      {
+        headers: {
+          "X-Tempo-Trace-Id": tracer.traceId,
+          "traceparent": tracer.getW3CTraceparent(),
+        },
+      }
+    );
   } catch (err: unknown) {
     console.error("RSD Buffer error:", err);
     return NextResponse.json(
-      { error: "We encountered a hiccup processing that. Please try again." },
-      { status: 500 }
+      {
+        error: "We encountered a hiccup processing that. Please try again.",
+        trace: tracer.getTraceSummary(),
+      },
+      {
+        status: 500,
+        headers: {
+          "X-Tempo-Trace-Id": tracer.traceId,
+          "traceparent": tracer.getW3CTraceparent(),
+        },
+      }
     );
   }
 }

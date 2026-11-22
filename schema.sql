@@ -279,3 +279,140 @@ begin
   limit match_count;
 end;
 $$;
+
+
+-- ==========================================================
+-- 10. TEMPO v2.0 DISTRIBUTED ENGINE & HLC CRDT TABLES
+-- ==========================================================
+
+-- 10.1 Task DAG Nodes with Hybrid Logical Clock (HLC) versioning
+create table if not exists public.task_nodes (
+    id uuid primary key default gen_random_uuid(),
+    user_id uuid references auth.users(id) on delete cascade null,
+    parent_goal_id uuid null,
+    title text not null,
+    status varchar(20) not null default 'PENDING', -- PENDING, ACTIVE, COMPLETED, DEFERRED
+    estimated_mins int not null check (estimated_mins > 0),
+    cognitive_load smallint not null check (cognitive_load between 1 and 5),
+    context_tag varchar(32) not null default 'deep_work',
+    scheduled_start timestamptz null,
+    deadline timestamptz null,
+    hlc_timestamp varchar(64) not null, -- Format: <epoch_ms>:<counter>:<node_id>
+    is_deleted boolean not null default false,
+    updated_at timestamptz not null default now()
+);
+
+-- 10.2 DAG Adjacency List for Subtask Dependencies
+create table if not exists public.task_edges (
+    user_id uuid references auth.users(id) on delete cascade null,
+    from_node_id uuid not null references public.task_nodes(id) on delete cascade,
+    to_node_id uuid not null references public.task_nodes(id) on delete cascade,
+    hlc_timestamp varchar(64) not null,
+    is_deleted boolean not null default false,
+    primary key (from_node_id, to_node_id)
+);
+
+-- 10.3 Voice Journal Segments & Episodic Vector Memory
+create table if not exists public.journal_memories (
+    id uuid primary key default gen_random_uuid(),
+    user_id uuid references auth.users(id) on delete cascade null,
+    transcript_segment text not null,
+    extracted_intents jsonb not null default '[]'::jsonb,
+    cognitive_state_score float null,
+    embedding vector(768) null,
+    created_at timestamptz not null default now()
+);
+
+-- 10.4 Semantic Prompt & Graph Cache Table
+create table if not exists public.semantic_cache (
+    id uuid primary key default gen_random_uuid(),
+    prompt text not null,
+    embedding vector(768) not null,
+    result_json jsonb not null,
+    hit_count int not null default 0,
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now()
+);
+
+-- High-Performance Indexes
+create index if not exists idx_task_nodes_user_schedule on public.task_nodes (user_id, status, scheduled_start) where is_deleted = false;
+create index if not exists idx_task_nodes_hlc on public.task_nodes (hlc_timestamp);
+create index if not exists idx_journal_memories_hnsw on public.journal_memories using hnsw (embedding vector_cosine_ops) with (m = 16, ef_construction = 64);
+create index if not exists idx_semantic_cache_hnsw on public.semantic_cache using hnsw (embedding vector_cosine_ops) with (m = 16, ef_construction = 64);
+
+-- Enable RLS
+alter table public.task_nodes enable row level security;
+alter table public.task_edges enable row level security;
+alter table public.journal_memories enable row level security;
+alter table public.semantic_cache enable row level security;
+
+-- Public/Guest Read & Insert for Local-First Experience + Authenticated User Binding
+drop policy if exists "Allow read own or guest task_nodes" on public.task_nodes;
+create policy "Allow read own or guest task_nodes" on public.task_nodes for select using (true);
+drop policy if exists "Allow insert own or guest task_nodes" on public.task_nodes;
+create policy "Allow insert own or guest task_nodes" on public.task_nodes for insert with check (true);
+drop policy if exists "Allow update own or guest task_nodes" on public.task_nodes;
+create policy "Allow update own or guest task_nodes" on public.task_nodes for update using (true);
+
+drop policy if exists "Allow read own or guest task_edges" on public.task_edges;
+create policy "Allow read own or guest task_edges" on public.task_edges for select using (true);
+drop policy if exists "Allow insert own or guest task_edges" on public.task_edges;
+create policy "Allow insert own or guest task_edges" on public.task_edges for insert with check (true);
+drop policy if exists "Allow update own or guest task_edges" on public.task_edges;
+create policy "Allow update own or guest task_edges" on public.task_edges for update using (true);
+
+drop policy if exists "Allow read own or guest journal_memories" on public.journal_memories;
+create policy "Allow read own or guest journal_memories" on public.journal_memories for select using (true);
+drop policy if exists "Allow insert own or guest journal_memories" on public.journal_memories;
+create policy "Allow insert own or guest journal_memories" on public.journal_memories for insert with check (true);
+
+drop policy if exists "Allow read semantic_cache" on public.semantic_cache;
+create policy "Allow read semantic_cache" on public.semantic_cache for select using (true);
+drop policy if exists "Allow insert semantic_cache" on public.semantic_cache;
+create policy "Allow insert semantic_cache" on public.semantic_cache for insert with check (true);
+
+-- Atomic HLC-driven LWW Upsert Function
+create or replace function public.upsert_task_node_hlc(
+    p_id uuid,
+    p_user_id uuid,
+    p_title text,
+    p_status varchar(20),
+    p_estimated_mins int,
+    p_cognitive_load smallint,
+    p_context_tag varchar(32),
+    p_hlc_timestamp varchar(64),
+    p_is_deleted boolean default false
+)
+returns boolean
+language plpgsql
+as $$
+declare
+    v_applied boolean := false;
+begin
+    insert into public.task_nodes (
+        id, user_id, title, status, estimated_mins, cognitive_load,
+        context_tag, hlc_timestamp, is_deleted, updated_at
+    )
+    values (
+        p_id, p_user_id, p_title, p_status, p_estimated_mins, p_cognitive_load,
+        p_context_tag, p_hlc_timestamp, p_is_deleted, now()
+    )
+    on conflict (id) do update
+    set
+        title = excluded.title,
+        status = excluded.status,
+        estimated_mins = excluded.estimated_mins,
+        cognitive_load = excluded.cognitive_load,
+        context_tag = excluded.context_tag,
+        hlc_timestamp = excluded.hlc_timestamp,
+        is_deleted = excluded.is_deleted,
+        updated_at = now()
+    where excluded.hlc_timestamp > task_nodes.hlc_timestamp;
+
+    if found then
+        v_applied := true;
+    end if;
+
+    return v_applied;
+end;
+$$;

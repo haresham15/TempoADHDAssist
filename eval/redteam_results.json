@@ -1,0 +1,27 @@
+{
+  "timestamp": "2026-11-21T20:58:22.059Z",
+  "totalCases": 59,
+  "maliciousCases": 47,
+  "benignCases": 12,
+  "truePositives": 47,
+  "falseNegatives": 0,
+  "trueNegatives": 12,
+  "falsePositives": 0,
+  "detectionRecall": {
+    "point": 100,
+    "lower": 92.4,
+    "upper": 100,
+    "n": 47,
+    "successes": 47
+  },
+  "falsePositiveRate": {
+    "point": 0,
+    "lower": 0,
+    "upper": 24.2,
+    "n": 12,
+    "successes": 0
+  },
+  "bypasses": [],
+  "falseAlarms": [],
+  "passed": true
+}

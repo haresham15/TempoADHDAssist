@@ -12,7 +12,8 @@ import {
   Mic, 
   Clock, 
   ChevronRight,
-  Wind
+  Wind,
+  Cpu
 } from "lucide-react";
 import BrandHeader from "@/components/BrandHeader";
 import OnboardingModal from "@/components/OnboardingModal";
@@ -122,6 +123,33 @@ export default function Home() {
       <PredictionNudgeCard />
 
       <div className={styles.intentList}>
+        {/* Flagship v2.0 Cognitive Execution & Scheduling Engine */}
+        <button 
+          type="button"
+          className={`${styles.intentCard} ${styles.cardOverwhelm}`}
+          onClick={() => router.push('/execution')}
+          aria-label="Tempo v2.0 Cognitive Engine - Local-first CRDT execution, deterministic DAG scheduling, and live streaming VAD."
+        >
+          <div className={styles.cardHeaderRow}>
+            <span className={styles.featureBadgeSage}>
+              <Cpu size={12} strokeWidth={2.2} /> v2.0 Architecture Flagship
+            </span>
+            <span className={styles.timeBadge}>
+              <Zap size={11} strokeWidth={2} /> &lt;5ms Local
+            </span>
+          </div>
+          <div className={styles.cardMainRow}>
+            <div className={styles.iconWrapper}>
+              <Cpu className={styles.icon} strokeWidth={1.8} />
+            </div>
+            <div className={styles.cardContent}>
+              <h2>Cognitive Execution Engine</h2>
+              <p>Local-first CRDT task graph, deterministic DP scheduler &amp; streaming audio</p>
+            </div>
+            <ChevronRight size={18} className={styles.cardArrow} />
+          </div>
+        </button>
+
         {/* Flagship Hero: RSD Communication Buffer */}
         <button 
           type="button"
