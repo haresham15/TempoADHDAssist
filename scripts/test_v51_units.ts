@@ -9,6 +9,8 @@ import {
   DEFAULT_MISSING_DATA_HYPOTHESES,
 } from "../src/lib/schemas/v5_1";
 import { getBreathPhase } from "../src/lib/breathCadence";
+import { computeLockedUntil, isSealed, formatSealLabel } from "../src/lib/replayVault";
+import { POST as ventPOST } from "../src/app/api/vent/route";
 
 type Case = { name: string; fn: () => void | Promise<void> };
 const cases: Case[] = [];
@@ -56,6 +58,52 @@ test("box 4000ms is Hold; negative and huge elapsed wrap", () => {
   assert.equal(getBreathPhase("box", 4000).phase, "Hold");
   assert.equal(getBreathPhase("downregulate", -1000).phase, "Hold");
   assert.equal(getBreathPhase("downregulate", 20000 * 1e6 + 6000).phase, "Hold");
+});
+
+// ---- Task 4: replay vault ----
+test("computeLockedUntil adds hours as ISO", () => {
+  assert.equal(computeLockedUntil(new Date("2026-11-21T01:00:00Z"), 8), "2026-11-21T09:00:00.000Z");
+});
+test("isSealed boundary: true 1ms before, false at exactly locked_until", () => {
+  const lu = "2026-11-21T09:00:00.000Z";
+  const e = { session_mode: "replay_vault", locked_until: lu };
+  assert.equal(isSealed(e, new Date(new Date(lu).getTime() - 1)), true);
+  assert.equal(isSealed(e, new Date(lu)), false);
+});
+test("isSealed false for open_vent and null locked_until", () => {
+  const now = new Date("2026-11-21T01:00:00Z");
+  assert.equal(isSealed({ session_mode: "open_vent", locked_until: "2099-01-01T00:00:00Z" }, now), false);
+  assert.equal(isSealed({ session_mode: "replay_vault", locked_until: null }, now), false);
+  assert.equal(isSealed({}, now), false);
+});
+test("formatSealLabel shape", () => {
+  assert.match(formatSealLabel("2026-11-21T09:00:00.000Z"), /^Sealed until \d{1,2}:\d{2}\s?(AM|PM) — loop closed$/);
+});
+test("vent save replay_vault crisis gate returns isCrisis without insert", async () => {
+  const res = await ventPOST(
+    new Request("http://localhost:3000/api/vent", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-forwarded-for": "10.4.4.4" },
+      body: JSON.stringify({
+        save: true,
+        sessionMode: "replay_vault",
+        transcript: "rough night",
+        closureWentWell: "I want to end my life tonight",
+      }),
+    })
+  );
+  const j = await res.json();
+  assert.equal(j.isCrisis, true);
+});
+test("vent save replay_vault invalid body returns 400", async () => {
+  const res = await ventPOST(
+    new Request("http://localhost:3000/api/vent", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-forwarded-for": "10.4.4.5" },
+      body: JSON.stringify({ save: true, sessionMode: "replay_vault", transcript: "x" }),
+    })
+  );
+  assert.equal(res.status, 400);
 });
 
 // ---- append new task sections above this line ----

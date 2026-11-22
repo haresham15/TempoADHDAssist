@@ -475,3 +475,9 @@ ALTER TABLE public.rsd_logs
 CREATE INDEX IF NOT EXISTS idx_vent_logs_replay_lock
     ON public.vent_logs (user_id, locked_until)
     WHERE session_mode = 'replay_vault' AND locked_until IS NOT NULL;
+
+-- v5.1 Replay Vault columns on vent_logs
+alter table public.vent_logs add column if not exists session_mode text not null default 'open_vent';
+alter table public.vent_logs add column if not exists closure_went_well text null;
+alter table public.vent_logs add column if not exists closure_next_time text null;
+alter table public.vent_logs add column if not exists locked_until timestamptz null;

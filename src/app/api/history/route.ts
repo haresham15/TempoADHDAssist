@@ -28,7 +28,7 @@ export async function GET() {
         .order("created_at", { ascending: false }),
       supabase
         .from("vent_logs")
-        .select("id, created_at, transcript, ai_reply")
+        .select("id, created_at, transcript, ai_reply, session_mode, closure_went_well, closure_next_time, locked_until")
         .eq("user_id", user.id)
         .order("created_at", { ascending: false }),
     ]);

@@ -22,6 +22,7 @@ import {
   calculatePredictionStats, 
   PredictionRecord 
 } from "@/lib/predictions";
+import { isSealed, formatSealLabel } from "@/lib/replayVault";
 import styles from "./page.module.css";
 
 interface RsdLog {
@@ -63,6 +64,10 @@ interface VentLog {
   created_at: string;
   transcript: string;
   ai_reply: string;
+  session_mode?: string;
+  closure_went_well?: string | null;
+  closure_next_time?: string | null;
+  locked_until?: string | null;
 }
 
 export default function HistoryPage() {
@@ -714,7 +719,32 @@ export default function HistoryPage() {
                       <Trash2 size={16} />
                     </button>
                   </div>
-                  <p className={styles.sessionSnippet}>{vent.transcript}</p>
+                  {isSealed(vent, new Date()) ? (
+                    <p
+                      className={styles.sealedChip}
+                      aria-label={formatSealLabel(vent.locked_until as string)}
+                    >
+                      {formatSealLabel(vent.locked_until as string)}
+                    </p>
+                  ) : (
+                    <>
+                      <p className={styles.sessionSnippet}>{vent.transcript}</p>
+                      {vent.session_mode === "replay_vault" && (
+                        <>
+                          {vent.closure_went_well && (
+                            <p className={styles.sessionSnippet}>
+                              <strong>What went well:</strong> {vent.closure_went_well}
+                            </p>
+                          )}
+                          {vent.closure_next_time && (
+                            <p className={styles.sessionSnippet}>
+                              <strong>Next time:</strong> {vent.closure_next_time}
+                            </p>
+                          )}
+                        </>
+                      )}
+                    </>
+                  )}
                 </div>
               ))}
             </div>

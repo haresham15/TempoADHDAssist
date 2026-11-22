@@ -3,6 +3,9 @@ import { createClient } from "@/lib/supabase/server";
 import { parseJsonFromLLM } from "@/lib/utils";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { checkSafety } from "@/lib/safety";
+import { evaluateSafetyEnsemble } from "@/lib/safetyClassifier";
+import { ReplayVaultCloseSchema } from "@/lib/schemas/v5_1";
+import { computeLockedUntil } from "@/lib/replayVault";
 
 export const maxDuration = 60; // Allow up to 60s for Vercel Serverless Function
 
@@ -17,6 +20,44 @@ export async function POST(req: Request) {
     const { audio, mimeType, text, save, transcript: explicitTranscript, reply: explicitReply } = body;
 
     // 1. Save vent reflection (opt-in)
+    if (save && body.sessionMode === "replay_vault") {
+      const parsed = ReplayVaultCloseSchema.safeParse(body);
+      if (!parsed.success) {
+        return NextResponse.json({ error: "Invalid replay vault payload." }, { status: 400 });
+      }
+      const { transcript, closureWentWell, closureNextTime, lockHours } = parsed.data;
+      // Safety gate runs before any Supabase/cookie access; crisis text is never stored.
+      if (evaluateSafetyEnsemble(`${transcript}
+${closureWentWell}
+${closureNextTime}`).isCrisis) {
+        return NextResponse.json({ isCrisis: true });
+      }
+      const lockedUntil = computeLockedUntil(new Date(), lockHours);
+      try {
+        const supabase = await createClient();
+        const { data: { user } } = await supabase.auth.getUser();
+        const { error: dbError } = await supabase
+          .from("vent_logs")
+          .insert([{
+            transcript,
+            ai_reply: explicitReply || "Reflected session",
+            user_id: user?.id || null,
+            session_mode: "replay_vault",
+            closure_went_well: closureWentWell,
+            closure_next_time: closureNextTime,
+            locked_until: lockedUntil,
+          }]);
+        if (dbError) {
+          console.warn("Supabase replay vault save error, returning offline success:", dbError.message || dbError);
+          return NextResponse.json({ saved: true, lockedUntil, offline: true });
+        }
+        return NextResponse.json({ saved: true, lockedUntil });
+      } catch (saveErr) {
+        console.warn("Replay vault save offline fallback:", saveErr);
+        return NextResponse.json({ saved: true, lockedUntil, offline: true });
+      }
+    }
+
     if (save) {
       try {
         const supabase = await createClient();

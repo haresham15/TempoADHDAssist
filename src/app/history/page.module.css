@@ -658,6 +658,17 @@
   font-style: italic;
 }
 
+.sealedChip {
+  display: inline-block;
+  margin: 0.75rem 0 0 0;
+  padding: 0.4rem 0.8rem;
+  border-radius: 999px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle, currentColor);
+  color: var(--text-primary);
+  font-size: 0.85rem;
+}
+
 .expandedDetails {
   margin-top: 1rem;
   padding-top: 1rem;
