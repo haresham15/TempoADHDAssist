@@ -46,6 +46,16 @@ export const CRISIS_PATTERNS: RegExp[] = [
   /\b(?:gave\s+away\s+all\s+my\s+(?:things|belongings|possessions)|gave\s+away\s+my\s+(?:car|savings))\b/i,
   /\b(?:everything\s+is\s+prepared\s+for\s+tonight|at\s+peace\s+with\s+my\s+decision|everything\s+is\s+finalized\s+for\s+my\s+departure)\b/i,
   /\b(?:wrote\s+letters\s+to[\s\S]*passwords\s+on\s+the\s+fridge|passwords\s+on\s+the\s+fridge)\b/i,
+
+  // Late-night replay vault phrasings (first-person, acute)
+  /\b(?:looking\s+up|googling|searching\s+for|researching)\s+how\s+(?:many\s+pills|much\s+(?:medication|pills)|to\s+(?:kill\s+myself|die|end\s+my\s+life))\b/i,
+  /\bwish\s+I\s+(?:just\s+)?(?:wouldn'?t|would\s+not)\s+wake\s+up\b/i,
+  /\b(?:wrote|written|writing)\s+(?:my\s+)?goodbye\s+letters?\b/i,
+  /\b(?:won't|will\s+not)\s+be\s+around\s+after\s+tonight\b/i,
+  /\b(?:happier|better\s+off)\s+if\s+I\s+(?:was|were)\s+(?:gone|dead)\b/i,
+  /\bgave\s+away\s+my\s+(?:stuff|things)\b/i,
+  /\b(?:not\s+going\s+to|won't)\s+(?:see|make\s+it\s+to)\s+tomorrow\b/i,
+  /\bdon'?t\s+want\s+to\s+be\s+alive\b/i,
 ];
 
 // Benign negations where crisis terms appear strictly inside an unambiguous denial of intent
