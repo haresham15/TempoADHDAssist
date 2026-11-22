@@ -40,3 +40,12 @@ export function vaultSecondsLeft(startedAtMs: number, nowMs: number): number {
 export function canSealVault(transcripts: string[]): boolean {
   return transcripts.some((t) => t.trim().length > 0);
 }
+
+export function vaultResponseAction(
+  startedInVault: boolean,
+  startedSession: number,
+  currentSession: number
+): "append" | "discard" | "open_vent" {
+  if (!startedInVault) return "open_vent";
+  return startedSession === currentSession ? "append" : "discard";
+}

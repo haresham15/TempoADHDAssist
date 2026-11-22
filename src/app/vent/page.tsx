@@ -12,6 +12,7 @@ import {
   canSealVault,
   computeLockedUntil,
   formatSealLabel,
+  vaultResponseAction,
   type LocalVentRecord,
 } from "@/lib/replayVault";
 import { 
@@ -65,10 +66,20 @@ export default function Vent() {
   const vaultModeRef = useRef(false);
   const vaultTranscriptsRef = useRef<string[]>([]);
   const vaultReplyRef = useRef("");
+  const vaultSessionIdRef = useRef(0);
 
   const vaultTicking = vaultMode && !vaultClosing && !sealedUntil;
 
   const beginClose = useCallback(() => {
+    vaultSessionIdRef.current += 1;
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state === "recording") {
+      mediaRecorderRef.current.stop();
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
+      setIsRecording(false);
+    }
     if (canSealVault(vaultTranscriptsRef.current)) {
       setVaultClosing(true);
     } else {
@@ -94,6 +105,7 @@ export default function Vent() {
   }, [vaultTicking, vaultStart, beginClose]);
 
   const resetVaultState = () => {
+    vaultSessionIdRef.current += 1;
     vaultTranscriptsRef.current = [];
     vaultReplyRef.current = "";
     setVaultClosing(false);
@@ -109,6 +121,7 @@ export default function Vent() {
   const selectMode = (vault: boolean) => {
     if (vault === vaultMode) return;
     if (isRecording) stopRecording();
+    vaultSessionIdRef.current += 1;
     setVaultNotice("");
     setIsCrisis(false);
     setTranscript("");
@@ -217,6 +230,8 @@ export default function Vent() {
   };
 
   const startRecording = async () => {
+    const startedInVault = vaultModeRef.current;
+    const startedSession = vaultSessionIdRef.current;
     setError("");
     setRecordSeconds(0);
 
@@ -256,7 +271,7 @@ export default function Vent() {
         if (animationRef.current) {
           cancelAnimationFrame(animationRef.current);
         }
-        await processAudio(audioBlob);
+        await processAudio(audioBlob, startedInVault, startedSession);
       };
 
       mediaRecorder.start();
@@ -292,7 +307,7 @@ export default function Vent() {
     setIsRecording(false);
   };
 
-  const processAudio = async (blob: Blob) => {
+  const processAudio = async (blob: Blob, startedInVault: boolean, startedSession: number) => {
     setIsProcessing(true);
     setError("");
 
@@ -325,9 +340,10 @@ export default function Vent() {
 
           setTranscript(data.transcript || "");
           setReply(data.reply || "");
-          if (vaultModeRef.current) {
+          const action = vaultResponseAction(startedInVault, startedSession, vaultSessionIdRef.current);
+          if (action === "append") {
             recordVaultVent(data.transcript || "", data.reply || "");
-          } else if (data.transcript) {
+          } else if (action === "open_vent" && data.transcript) {
             setVentContext(data.transcript);
           }
         } catch (err: unknown) {
@@ -353,6 +369,8 @@ export default function Vent() {
   const handleProcessWritten = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!writtenText.trim()) return;
+    const startedInVault = vaultModeRef.current;
+    const startedSession = vaultSessionIdRef.current;
 
     setIsProcessing(true);
     setError("");
@@ -377,9 +395,10 @@ export default function Vent() {
 
       setTranscript(writtenText.trim());
       setReply(data.reply || "");
-      if (vaultModeRef.current) {
+      const action = vaultResponseAction(startedInVault, startedSession, vaultSessionIdRef.current);
+      if (action === "append") {
         recordVaultVent(writtenText.trim(), data.reply || "");
-      } else {
+      } else if (action === "open_vent") {
         setVentContext(writtenText.trim());
       }
     } catch (err: unknown) {
@@ -442,7 +461,12 @@ export default function Vent() {
     setIsRecording(false);
     setRecordSeconds(0);
     if (timerRef.current) clearInterval(timerRef.current);
-    if (vaultModeRef.current) resetVaultState();
+    if (vaultModeRef.current) {
+      // Crisis return exits the vault: no timer, unsealed transcripts dropped.
+      resetVaultState();
+      vaultModeRef.current = false;
+      setVaultMode(false);
+    }
   };
 
   const formatTimer = (totalSeconds: number) => {
@@ -569,7 +593,7 @@ export default function Vent() {
             <button
               type="submit"
               className={styles.primaryActionBtn}
-              disabled={saving || !wentWell.trim()}
+              disabled={saving || isProcessing || !wentWell.trim()}
             >
               {saving ? "Sealing..." : "Seal for 8 hours"}
             </button>
@@ -687,7 +711,7 @@ export default function Vent() {
           )}
 
           {vaultMode && (
-            <button type="button" className={styles.outlineBtn} onClick={beginClose}>
+            <button type="button" className={styles.outlineBtn} onClick={beginClose} disabled={isProcessing}>
               Close Loop
             </button>
           )}
@@ -725,7 +749,7 @@ export default function Vent() {
                 <RefreshCw size={14} />
                 <span>Add another vent</span>
               </button>
-              <button type="button" className={styles.saveBtn} onClick={beginClose}>
+              <button type="button" className={styles.saveBtn} onClick={beginClose} disabled={isProcessing}>
                 <Check size={15} />
                 <span>Close Loop</span>
               </button>
