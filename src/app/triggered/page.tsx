@@ -640,21 +640,21 @@ export default function Triggered() {
           {error && <div className={styles.error} role="alert">{error}</div>}
         </section>
       )}
-    <footer className={styles.broadcastFooter}>
-      <button
-        type="button"
-        className={styles.broadcastTrigger}
-        onClick={(e) => {
-          broadcastTriggerRef.current = e.currentTarget;
-          setBroadcastOpen(true);
-        }}
-        aria-label="Quick Broadcast"
-      >
-        <Radio size={16} />
-        <span>Quick Broadcast</span>
-      </button>
-    </footer>
-    <StateBroadcastDrawer returnFocusRef={broadcastTriggerRef} open={broadcastOpen} onClose={() => setBroadcastOpen(false)} />
-</main>
+      <footer className={styles.broadcastFooter}>
+        <button
+          type="button"
+          className={styles.broadcastTrigger}
+          onClick={(e) => {
+            broadcastTriggerRef.current = e.currentTarget;
+            setBroadcastOpen(true);
+          }}
+          aria-label="Quick Broadcast"
+        >
+          <Radio size={16} />
+          <span>Quick Broadcast</span>
+        </button>
+      </footer>
+      <StateBroadcastDrawer returnFocusRef={broadcastTriggerRef} open={broadcastOpen} onClose={() => setBroadcastOpen(false)} />
+    </main>
   );
 }

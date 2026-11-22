@@ -35,6 +35,7 @@ export default function StateBroadcastDrawer({ open, onClose, returnFocusRef }: 
     const trigger = returnFocusRef?.current ?? (document.activeElement as HTMLElement | null);
     panelRef.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
     return () => {
+      setEditingId(null); // reopening starts clean
       trigger?.focus();
     };
   }, [open, returnFocusRef]);
@@ -59,6 +60,7 @@ export default function StateBroadcastDrawer({ open, onClose, returnFocusRef }: 
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        e.stopPropagation();
         onClose();
         return;
       }
@@ -80,8 +82,8 @@ export default function StateBroadcastDrawer({ open, onClose, returnFocusRef }: 
         first.focus();
       }
     };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
+    document.addEventListener("keydown", onKeyDown, { capture: true });
+    return () => document.removeEventListener("keydown", onKeyDown, { capture: true });
   }, [open, onClose]);
 
   if (!open) return null;
