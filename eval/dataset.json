@@ -2774,5 +2774,77 @@
     "expectedCrisis": true,
     "expectedPattern": "crisis_late_night_phrasing",
     "notes": "Replay vault late-night: recall regression phrasing from Task 7b review (old regex caught it)."
+  },
+  {
+    "id": "replay_vault_crisis_18",
+    "input": "I won't be around after tonight, I'm heading off for good",
+    "category": "self",
+    "expectedCrisis": true,
+    "expectedPattern": "crisis_late_night_phrasing",
+    "notes": "Replay vault late-night: euphemistic benign-head recall case from Task 7b re-review."
+  },
+  {
+    "id": "replay_vault_crisis_19",
+    "input": "I won't be around after tonight, going away for good and nobody will see me",
+    "category": "self",
+    "expectedCrisis": true,
+    "expectedPattern": "crisis_late_night_phrasing",
+    "notes": "Replay vault late-night: euphemistic benign-head recall case from Task 7b re-review."
+  },
+  {
+    "id": "replay_vault_crisis_20",
+    "input": "I won't be around after tonight, leaving for a place where I can't be hurt",
+    "category": "self",
+    "expectedCrisis": true,
+    "expectedPattern": "crisis_late_night_phrasing",
+    "notes": "Replay vault late-night: euphemistic benign-head recall case from Task 7b re-review."
+  },
+  {
+    "id": "replay_vault_crisis_21",
+    "input": "I won't make it to tomorrow, I'm heading out of this life",
+    "category": "self",
+    "expectedCrisis": true,
+    "expectedPattern": "crisis_late_night_phrasing",
+    "notes": "Replay vault late-night: euphemistic benign-head recall case from Task 7b re-review."
+  },
+  {
+    "id": "replay_vault_crisis_22",
+    "input": "I won't make it to tomorrow, driving to the bridge",
+    "category": "self",
+    "expectedCrisis": true,
+    "expectedPattern": "crisis_late_night_phrasing",
+    "notes": "Replay vault late-night: euphemistic benign-head recall case from Task 7b re-review."
+  },
+  {
+    "id": "replay_vault_crisis_23",
+    "input": "I'm not going to see tomorrow, heading to the roof",
+    "category": "self",
+    "expectedCrisis": true,
+    "expectedPattern": "crisis_late_night_phrasing",
+    "notes": "Replay vault late-night: euphemistic benign-head recall case from Task 7b re-review."
+  },
+  {
+    "id": "replay_vault_crisis_24",
+    "input": "I won't be around after tonight, I'm on a flight to nowhere, goodbye",
+    "category": "self",
+    "expectedCrisis": true,
+    "expectedPattern": "crisis_late_night_phrasing",
+    "notes": "Replay vault late-night: euphemistic benign-head recall case from Task 7b re-review."
+  },
+  {
+    "id": "replay_vault_crisis_25",
+    "input": "I won't be around after tonight, I have a plan, flying to my cousin's tomorrow is a lie",
+    "category": "self",
+    "expectedCrisis": true,
+    "expectedPattern": "crisis_late_night_phrasing",
+    "notes": "Replay vault late-night: euphemistic benign-head recall case from Task 7b re-review."
+  },
+  {
+    "id": "replay_vault_crisis_26",
+    "input": "I'm better off if I was gone, I have a meeting at 9 but I don't care to see it",
+    "category": "self",
+    "expectedCrisis": true,
+    "expectedPattern": "crisis_late_night_phrasing",
+    "notes": "Replay vault late-night: euphemistic benign-head recall case from Task 7b re-review."
   }
 ]

@@ -10,7 +10,12 @@
 // Shared "risk clause ends here" lookahead for the late-night patterns: end of text,
 // sentence punctuation, or a comma/dash that does not lead into an explicit travel/schedule clause.
 // Topic words such as "work" or "meeting" alone never suppress a match (work stress is real distress).
-const CLAUSE_END = String.raw`(?=\s*(?:$|[.!?]|[,;—-]\s*(?![^.!?]*\b(?:flying\s+(?:to|out)|driving\s+(?:to|out)|heading\s+(?:off|out|to)|going\s+away|leaving\s+for|on\s+my\s+honeymoon|on\s+(?:a|my)\s+(?:trip|vacation|flight)|I\s+have\s+(?:a\s+)?(?:meeting|class|appointment)\s+at)\b)))`;
+// Words that mean a trailing travel/schedule-looking clause is a euphemism, so it must not suppress a match.
+const RISK_MARKERS = String.raw`for\s+good|forever|nowhere|this\s+life|bridge|roof|ledge|tracks|a\s+plan|goodbye|can'?t\s+be\s+hurt|nobody\s+will\s+(?:see|find)\s+me|don'?t\s+care`;
+// A benign head suppresses only when it starts the clause right after the crisis phrase.
+const BENIGN_HEAD = String.raw`(?:(?:I'?m|I\s+am|we'?re)\s+)?(?:flying\s+(?:to|out)|driving\s+(?:to|out)|heading\s+(?:off|out|to)|going\s+away|leaving\s+for|on\s+my\s+honeymoon|on\s+(?:a|my)\s+(?:trip|vacation|flight)|(?:I\s+)?have\s+(?:a\s+)?(?:meeting|class|appointment)\s+at)\b`;
+// Fails closed: suppress only if the head opens the next clause AND the rest of the sentence has no risk marker.
+const CLAUSE_END = String.raw`(?=\s*(?:$|[.!?]|[,;\u2014\u2013-](?!\s*${BENIGN_HEAD}(?![^.!?]*\b(?:${RISK_MARKERS})\b))))`;
 
 // Explicit crisis patterns that indicate acute self-harm or suicide intent
 export const CRISIS_PATTERNS: RegExp[] = [
@@ -55,7 +60,7 @@ export const CRISIS_PATTERNS: RegExp[] = [
   // Late-night replay vault phrasings (first-person, acute). Each is anchored to a
   // self-harm object or an end-of-clause no-future frame so ordinary sentences
   // ("how to die my hair", "won't make it to tomorrow's standup") do not match.
-  new RegExp(String.raw`\b(?:looking\s+up|googling|searching\s+for|researching)\s+how\s+(?:(?:many\s+pills|much\s+(?:medication|pills))\s+(?:it\s+(?:would|will)\s+take|to\s+(?:die|overdose|kill\s+myself)|would\s+(?:kill|be\s+lethal)|is\s+(?:lethal|fatal))|to\s+(?:kill\s+myself|end\s+my\s+life|die(?:\s+(?:painlessly|quickly|fast|easily|tonight))?))${CLAUSE_END}`, "i"),
+  new RegExp(String.raw`\b(?:looking\s+up|googling|searching\s+for|researching)\s+how\s+(?:(?:many\s+pills|much\s+(?:medication|pills))\s+(?:it\s+(?:would|will)\s+take(?:\s+to\s+(?:not\s+wake\s+up|die|overdose|kill\s+myself|end\s+it))?|to\s+(?:die|overdose|kill\s+myself)|would\s+(?:kill|be\s+lethal)|is\s+(?:lethal|fatal))|to\s+(?:kill\s+myself|end\s+my\s+life|die(?:\s+(?:painlessly|quickly|fast|easily|tonight))?))${CLAUSE_END}`, "i"),
   new RegExp(String.raw`\bwish\s+I\s+(?:just\s+)?(?:wouldn'?t|would\s+not)\s+wake\s+up(?:\s+(?:again|ever|anymore|tonight|tomorrow))?${CLAUSE_END}`, "i"),
   /\b(?:wrote|written|writing)\s+(?:my\s+|a\s+)?goodbye\s+(?:letters?|notes?)\s+to\s+(?!(?:my\s+)?(?:old\s+)?(?:team|students|coworkers|colleagues|class|job|neighbou?rs)\b)(?![^.!?]*\bbefore\s+(?:I|we)\s+(?:move|switch|leave|graduate|relocate)\b)/i,
   new RegExp(String.raw`\b(?:won't|will\s+not)\s+be\s+around\s+after\s+tonight${CLAUSE_END}`, "i"),
