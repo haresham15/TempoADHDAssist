@@ -566,7 +566,7 @@ export default function HistoryPage() {
       {/* TAB 2: SAVED REFLECTIONS TIMELINE */}
       {activeTab === "saved" && (
         <section className={styles.contentSection}>
-          {!isAuthenticated ? (
+          {!isAuthenticated && !loading && rsdLogs.length === 0 && taskChunks.length === 0 && ventLogs.length === 0 ? (
             <div className={styles.emptyState}>
               <Lock size={32} color="var(--text-secondary)" />
               <h3 className={styles.emptyTitle}>Sign in to access your saved timeline</h3>

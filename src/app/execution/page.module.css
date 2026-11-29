@@ -576,3 +576,56 @@
   font-size: 0.9375rem;
   color: var(--text-secondary);
 }
+
+/* Dark theme: light-theme tinted chips keep dark text; use the lighter dark-theme accent tokens. */
+@media (prefers-color-scheme: dark) {
+  :global(:not([data-theme="light"])) .badgeV2 {
+    color: var(--primary-sage);
+  }
+  :global(:not([data-theme="light"])) .pivotBtn {
+    color: var(--accent-honey);
+  }
+  :global(:not([data-theme="light"])) .cacheBadge {
+    color: var(--secondary-blue);
+  }
+  :global(:not([data-theme="light"])) .tagBadge.coding {
+    color: var(--secondary-blue);
+  }
+  :global(:not([data-theme="light"])) .tagBadge.admin {
+    color: var(--module-lavender);
+  }
+  :global(:not([data-theme="light"])) .tagBadge.deep_work {
+    color: var(--primary-sage);
+  }
+  :global(:not([data-theme="light"])) .tagBadge.communication {
+    color: var(--module-blush);
+  }
+}
+
+:global([data-theme="dark"]) .badgeV2 {
+  color: var(--primary-sage);
+}
+
+:global([data-theme="dark"]) .pivotBtn {
+  color: var(--accent-honey);
+}
+
+:global([data-theme="dark"]) .cacheBadge {
+  color: var(--secondary-blue);
+}
+
+:global([data-theme="dark"]) .tagBadge.coding {
+  color: var(--secondary-blue);
+}
+
+:global([data-theme="dark"]) .tagBadge.admin {
+  color: var(--module-lavender);
+}
+
+:global([data-theme="dark"]) .tagBadge.deep_work {
+  color: var(--primary-sage);
+}
+
+:global([data-theme="dark"]) .tagBadge.communication {
+  color: var(--module-blush);
+}
