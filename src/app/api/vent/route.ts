@@ -21,17 +21,22 @@ export async function POST(req: Request) {
 
     // 1. Save vent reflection (opt-in)
     if (save && body.sessionMode === "replay_vault") {
+      // Safety gate first, on the raw fields, before schema validation (an oversized field
+      // must never skip the crisis screen). Each field is also checked alone so a benign
+      // negation in one field cannot mask another. Crisis text is never stored.
+      const rawFields = [body.transcript, body.closureWentWell, body.closureNextTime]
+        .filter((f): f is string => typeof f === "string");
+      if (
+        evaluateSafetyEnsemble(rawFields.join("\n")).isCrisis ||
+        rawFields.some((f) => evaluateSafetyEnsemble(f).isCrisis)
+      ) {
+        return NextResponse.json({ isCrisis: true });
+      }
       const parsed = ReplayVaultCloseSchema.safeParse(body);
       if (!parsed.success) {
         return NextResponse.json({ error: "Invalid replay vault payload." }, { status: 400 });
       }
       const { transcript, closureWentWell, closureNextTime, lockHours } = parsed.data;
-      // Safety gate runs before any Supabase/cookie access; crisis text is never stored.
-      if (evaluateSafetyEnsemble(`${transcript}
-${closureWentWell}
-${closureNextTime}`).isCrisis) {
-        return NextResponse.json({ isCrisis: true });
-      }
       const lockedUntil = computeLockedUntil(new Date(), lockHours);
       try {
         const supabase = await createClient();

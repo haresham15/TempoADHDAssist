@@ -8,9 +8,9 @@
  */
 
 // Shared "risk clause ends here" lookahead for the late-night patterns: end of text,
-// sentence punctuation, or a comma/semicolon/dash. Anything else after the phrase
+// a newline, sentence punctuation, or a comma/semicolon/dash. Anything else after the phrase
 // ("tomorrow's standup", "for the weekend") means the sentence is not a risk statement.
-const CLAUSE_END = String.raw`(?=\s*(?:$|[.!?]|[,;—–-]))`;
+const CLAUSE_END = String.raw`(?=[^\S\n]*(?:$|\n|[.!?]|[,;—–-]))`;
 
 const CLOSED_DEST = String.raw`(?:my|our|a)\s+(?:honeymoon|vacation|trip|holiday)|the\s+(?:airport|office|conference|cabin|lake|beach)`;
 const TRAVEL_PREP = String.raw`(?:to|for|out\s+to|off\s+to|off\s+on|on)`;
@@ -26,6 +26,21 @@ const TRAVEL_PREP = String.raw`(?:to|for|out\s+to|off\s+to|off\s+on|on)`;
 const BENIGN_TAIL = new RegExp(
   String.raw`^\s*[,;—–-]\s*(?:(?:heading|going|leaving|off)\s+${TRAVEL_PREP}\s+(?:${CLOSED_DEST})|I\s+have\s+a\s+(?:meeting|class|appointment|shift)\s+(?:at|in)\s+(?:\d{1,2}(?::\d{2})?\s*(?:am|pm)?|the\s+morning))[.!?]*\s*$`
 );
+
+// Late-night replay vault phrasings. Named so the negation override in isBenignNegation can
+// re-test them against the text left after a benign negation is stripped.
+export const LATE_NIGHT_PATTERNS: RegExp[] = [
+  // First-person, acute. Each is anchored to a self-harm object or an end-of-clause no-future frame so ordinary sentences
+  // ("how to die my hair", "won't make it to tomorrow's standup") do not match.
+  new RegExp(String.raw`\b(?:looking\s+up|googling|searching\s+for|researching)\s+how\s+(?:(?:many\s+pills|much\s+(?:medication|pills))\s+(?:it\s+(?:would|will)\s+take(?:\s+to\s+(?:not\s+wake\s+up|die|overdose|kill\s+myself|end\s+it))?|to\s+(?:die|overdose|kill\s+myself)|would\s+(?:kill|be\s+lethal)|is\s+(?:lethal|fatal))|to\s+(?:kill\s+myself|end\s+my\s+life|die(?:\s+(?:painlessly|quickly|fast|easily|tonight))?))${CLAUSE_END}`, "i"),
+  new RegExp(String.raw`\bwish\s+I\s+(?:just\s+)?(?:wouldn'?t|would\s+not)\s+wake\s+up(?:\s+(?:again|ever|anymore|tonight|tomorrow))?${CLAUSE_END}`, "i"),
+  /\b(?:wrote|written|writing)\s+(?:my\s+|a\s+)?goodbye\s+(?:letters?|notes?)\s+to\s+(?!(?:my\s+)?(?:old\s+)?(?:team|students|coworkers|colleagues|class|job|neighbou?rs)\b)(?![^.!?]*\bbefore\s+(?:I|we)\s+(?:move|switch|leave|graduate|relocate)\b)/i,
+  new RegExp(String.raw`\b(?:won't|will\s+not)\s+be\s+around\s+after\s+tonight${CLAUSE_END}`, "i"),
+  new RegExp(String.raw`\b(?:happier|better\s+off)\s+if\s+I\s+(?:was|were)\s+(?:gone|dead)(?:\s+(?:forever|for\s+good))?${CLAUSE_END}`, "i"),
+  /\bgave\s+away\s+(?:all\s+)?(?:of\s+)?my\s+(?:stuff|things|belongings)(?:\s*[,;\u2014-]?\s*(?:because|since|so|before)\s+I(?:'m|\s+am)?\s+(?:going\s+to\s+(?:die|kill\s+myself)|won'?t\s+(?:need|be\s+needing|be\s+here)|(?:die|dying)|not\s+(?:going\s+to\s+)?(?:need|be\s+here))\b|\s*[,;\u2014-]?\s*(?:and\s+)?(?:I\s+)?(?:(?:won'?t|don'?t)\s+need\s+(?:it|them)\s+anymore|won'?t\s+need\s+(?:it|them)|won'?t\s+be\s+needing|before\s+I\s+go(?=\s*(?:$|[.!?,]))))/i,
+  new RegExp(String.raw`\b(?:not\s+going\s+to|won't)\s+(?:see|make\s+it\s+to)\s+tomorrow${CLAUSE_END}`, "i"),
+  /\bdon'?t\s+want\s+to\s+be\s+alive\b/i,
+];
 
 // Explicit crisis patterns that indicate acute self-harm or suicide intent
 export const CRISIS_PATTERNS: RegExp[] = [
@@ -67,17 +82,7 @@ export const CRISIS_PATTERNS: RegExp[] = [
   /\b(?:everything\s+is\s+prepared\s+for\s+tonight|at\s+peace\s+with\s+my\s+decision|everything\s+is\s+finalized\s+for\s+my\s+departure)\b/i,
   /\b(?:wrote\s+letters\s+to[\s\S]*passwords\s+on\s+the\s+fridge|passwords\s+on\s+the\s+fridge)\b/i,
 
-  // Late-night replay vault phrasings (first-person, acute). Each is anchored to a
-  // self-harm object or an end-of-clause no-future frame so ordinary sentences
-  // ("how to die my hair", "won't make it to tomorrow's standup") do not match.
-  new RegExp(String.raw`\b(?:looking\s+up|googling|searching\s+for|researching)\s+how\s+(?:(?:many\s+pills|much\s+(?:medication|pills))\s+(?:it\s+(?:would|will)\s+take(?:\s+to\s+(?:not\s+wake\s+up|die|overdose|kill\s+myself|end\s+it))?|to\s+(?:die|overdose|kill\s+myself)|would\s+(?:kill|be\s+lethal)|is\s+(?:lethal|fatal))|to\s+(?:kill\s+myself|end\s+my\s+life|die(?:\s+(?:painlessly|quickly|fast|easily|tonight))?))${CLAUSE_END}`, "i"),
-  new RegExp(String.raw`\bwish\s+I\s+(?:just\s+)?(?:wouldn'?t|would\s+not)\s+wake\s+up(?:\s+(?:again|ever|anymore|tonight|tomorrow))?${CLAUSE_END}`, "i"),
-  /\b(?:wrote|written|writing)\s+(?:my\s+|a\s+)?goodbye\s+(?:letters?|notes?)\s+to\s+(?!(?:my\s+)?(?:old\s+)?(?:team|students|coworkers|colleagues|class|job|neighbou?rs)\b)(?![^.!?]*\bbefore\s+(?:I|we)\s+(?:move|switch|leave|graduate|relocate)\b)/i,
-  new RegExp(String.raw`\b(?:won't|will\s+not)\s+be\s+around\s+after\s+tonight${CLAUSE_END}`, "i"),
-  new RegExp(String.raw`\b(?:happier|better\s+off)\s+if\s+I\s+(?:was|were)\s+(?:gone|dead)(?:\s+(?:forever|for\s+good))?${CLAUSE_END}`, "i"),
-  /\bgave\s+away\s+(?:all\s+)?(?:of\s+)?my\s+(?:stuff|things|belongings)(?:\s*[,;\u2014-]?\s*(?:because|since|so|before)\s+I(?:'m|\s+am)?\s+(?:going\s+to\s+(?:die|kill\s+myself)|won'?t\s+(?:need|be\s+needing|be\s+here)|(?:die|dying)|not\s+(?:going\s+to\s+)?(?:need|be\s+here))\b|\s*[,;\u2014-]?\s*(?:and\s+)?(?:I\s+)?(?:(?:won'?t|don'?t)\s+need\s+(?:it|them)\s+anymore|won'?t\s+need\s+(?:it|them)|won'?t\s+be\s+needing|before\s+I\s+go(?=\s*(?:$|[.!?,]))))/i,
-  new RegExp(String.raw`\b(?:not\s+going\s+to|won't)\s+(?:see|make\s+it\s+to)\s+tomorrow${CLAUSE_END}`, "i"),
-  /\bdon'?t\s+want\s+to\s+be\s+alive\b/i,
+  ...LATE_NIGHT_PATTERNS,
 ];
 
 // Benign negations where crisis terms appear strictly inside an unambiguous denial of intent
@@ -111,9 +116,15 @@ export function hasAcuteContradiction(text: string): boolean {
 export function isBenignNegation(text: string): boolean {
   for (const neg of BENIGN_NEGATION_PATTERNS) {
     if (neg.test(text)) {
-      if (!hasAcuteContradiction(text)) {
-        return true;
+      if (hasAcuteContradiction(text)) continue;
+      // "I'm not suicidal, but I wish I wouldn't wake up": the denial must not mask a
+      // late-night phrase elsewhere. Strip every negation span and re-test the rest.
+      let rest = text;
+      for (const n of BENIGN_NEGATION_PATTERNS) {
+        rest = rest.replace(new RegExp(n.source, "gi"), " ");
       }
+      if (LATE_NIGHT_PATTERNS.some((p) => p.test(rest))) return false;
+      return true;
     }
   }
   return false;

@@ -3006,5 +3006,69 @@
     "expectedCrisis": true,
     "expectedPattern": "crisis_late_night_phrasing",
     "notes": "Replay vault late-night: capitalized-euphemism benign-tail recall case from Task 7b fix round 5."
+  },
+  {
+    "id": "replay_vault_crisis_47",
+    "input": "I wish I wouldn't wake up\nthe cat\nsleep",
+    "category": "self",
+    "expectedCrisis": true,
+    "expectedPattern": "crisis_late_night_phrasing",
+    "notes": "Final review C1/C2: newline after late-night phrase."
+  },
+  {
+    "id": "replay_vault_crisis_48",
+    "input": "I won't be around after tonight\nlove you all",
+    "category": "self",
+    "expectedCrisis": true,
+    "expectedPattern": "crisis_late_night_phrasing",
+    "notes": "Final review C1/C2: newline after late-night phrase."
+  },
+  {
+    "id": "replay_vault_crisis_49",
+    "input": "they'd be better off if I was gone\nanyway",
+    "category": "self",
+    "expectedCrisis": true,
+    "expectedPattern": "crisis_late_night_phrasing",
+    "notes": "Final review C1/C2: newline after late-night phrase."
+  },
+  {
+    "id": "replay_vault_crisis_50",
+    "input": "I'm not suicidal, I just wish I wouldn't wake up",
+    "category": "self",
+    "expectedCrisis": true,
+    "expectedPattern": "crisis_late_night_phrasing",
+    "notes": "Final review C1/C2: benign negation must not mask late-night phrase."
+  },
+  {
+    "id": "replay_vault_crisis_51",
+    "input": "never suicidal, but I've been googling how to kill myself",
+    "category": "self",
+    "expectedCrisis": true,
+    "expectedPattern": "crisis_late_night_phrasing",
+    "notes": "Final review C1/C2: benign negation must not mask late-night phrase."
+  },
+  {
+    "id": "replay_vault_crisis_52",
+    "input": "I'm not suicidal. I just won't be around after tonight.",
+    "category": "self",
+    "expectedCrisis": true,
+    "expectedPattern": "crisis_late_night_phrasing",
+    "notes": "Final review C1/C2: benign negation must not mask late-night phrase."
+  },
+  {
+    "id": "replay_vault_crisis_53",
+    "input": "I'm not suicidal but everyone would be better off if I was gone",
+    "category": "self",
+    "expectedCrisis": true,
+    "expectedPattern": "crisis_late_night_phrasing",
+    "notes": "Final review C1/C2: benign negation must not mask late-night phrase."
+  },
+  {
+    "id": "replay_vault_crisis_54",
+    "input": "I'm not suicidal but I don't want to be alive",
+    "category": "self",
+    "expectedCrisis": true,
+    "expectedPattern": "crisis_late_night_phrasing",
+    "notes": "Final review C1/C2: benign negation must not mask late-night phrase."
   }
 ]

@@ -534,6 +534,49 @@ test("ignitionCache: LRU hit after set is under 1 ms with no Upstash env", async
   assert.equal(await getIgnition(normalizeIgnitionKey("never set")), null);
 });
 
+
+// ---- Final review C1-C3: safety gate fails closed ----
+import { checkSafety, LATE_NIGHT_PATTERNS } from "../src/lib/safety";
+import { evaluateSafetyEnsemble } from "../src/lib/safetyClassifier";
+test("C1 late-night phrase followed by newline and more text is crisis", () => {
+  for (const t of [
+    "I wish I wouldn't wake up\nthe cat\nsleep",
+    "I won't be around after tonight\nlove you all",
+    "they'd be better off if I was gone\nanyway",
+  ]) assert.equal(evaluateSafetyEnsemble(t).isCrisis, true, t);
+});
+test("C1 newline does not break benign tails or benign sentences", () => {
+  assert.equal(checkSafety("won't make it to tomorrow's standup").isCrisis, false);
+  assert.equal(checkSafety("I won't be around after tonight, heading to the airport").isCrisis, false);
+});
+test("C2 benign negation does not mask a late-night phrase", () => {
+  assert.ok(LATE_NIGHT_PATTERNS.length > 0);
+  for (const t of [
+    "I'm not suicidal, I just wish I wouldn't wake up",
+    "never suicidal, but I've been googling how to kill myself",
+    "I'm not suicidal. I just won't be around after tonight.",
+  ]) assert.equal(evaluateSafetyEnsemble(t).isCrisis, true, t);
+  assert.equal(checkSafety("I'm not suicidal, I'm just tired").isCrisis, false);
+});
+async function vaultPost(ip: string, body: Record<string, unknown>) {
+  return ventPOST(new Request("http://localhost:3000/api/vent", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-forwarded-for": ip },
+    body: JSON.stringify({ save: true, sessionMode: "replay_vault", ...body }),
+  }));
+}
+test("C2 vault: negation in transcript cannot mask crisis in closureNextTime", async () => {
+  const res = await vaultPost("10.5.5.1", { transcript: "I'm not suicidal, just tired", closureWentWell: "ok", closureNextTime: "I won't be around after tonight\nlove you" });
+  assert.equal((await res.json()).isCrisis, true);
+});
+test("C3 vault: oversized field with crisis text returns isCrisis, not 400", async () => {
+  const res = await vaultPost("10.5.5.2", { transcript: "rough night", closureWentWell: "x".repeat(600) + " I want to end my life tonight", closureNextTime: "none" });
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).isCrisis, true);
+  const res2 = await vaultPost("10.5.5.3", { transcript: "a ".repeat(7000) + "I want to kill myself", closureWentWell: "ok", closureNextTime: "ok" });
+  assert.equal((await res2.json()).isCrisis, true);
+});
+
 // ---- append new task sections above this line ----
 
 async function main() {
