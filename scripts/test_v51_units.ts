@@ -12,6 +12,8 @@ import { getBreathPhase } from "../src/lib/breathCadence";
 import { computeLockedUntil, isSealed, formatSealLabel, vaultSecondsLeft, canSealVault, vaultResponseAction } from "../src/lib/replayVault";
 import { broadcastText } from "../src/lib/broadcast";
 import { POST as ventPOST } from "../src/app/api/vent/route";
+import { decodedBytes } from "../src/lib/ocr";
+import { POST as ocrPOST } from "../src/app/api/v2/comm/extract-screenshot/route";
 
 type Case = { name: string; fn: () => void | Promise<void> };
 const cases: Case[] = [];
@@ -173,6 +175,81 @@ test("broadcastText: no share, clipboard rejects -> failed", async () => {
 });
 test("broadcastText: undefined nav -> failed", async () => {
   assert.equal(await broadcastText("hello there", undefined), "failed");
+});
+
+// ---- Task 8: isolated OCR endpoint ----
+const PNG_1X1 =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAAInRFWHRDb21tZW50AHRlbXBvIHRlc3QgZml4dHVyZSAxeDEgcG5nwX1GNwAAAAxJREFUeJxj+M/AAAADAQEAyf6S7wAAAABJRU5ErkJggg==";
+function ocrReq(body: unknown, ip: string) {
+  return new Request("http://localhost/api/v2/comm/extract-screenshot", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-forwarded-for": ip },
+    body: JSON.stringify(body),
+  });
+}
+test("decodedBytes: 'QUJD' is 3, 'QUI=' is 2", () => {
+  assert.equal(decodedBytes("QUJD"), 3);
+  assert.equal(decodedBytes("QUI="), 2);
+});
+test("ocr route: image/gif -> 400", async () => {
+  const res = await ocrPOST(ocrReq({ imageBase64: PNG_1X1, mimeType: "image/gif" }, "10.8.0.1"));
+  assert.equal(res.status, 400);
+});
+test("ocr route: 7,000,001-char base64 -> 4xx", async () => {
+  const res = await ocrPOST(ocrReq({ imageBase64: "A".repeat(7_000_001), mimeType: "image/png" }, "10.8.0.2"));
+  assert.ok(res.status >= 400 && res.status < 500, `status ${res.status}`);
+});
+test("ocr route: decoded size over 5MB -> 413", async () => {
+  const res = await ocrPOST(ocrReq({ imageBase64: "A".repeat(7_000_000), mimeType: "image/png" }, "10.8.0.4"));
+  assert.equal(res.status, 413);
+});
+test("ocr route: no key -> 503 with vision_ocr span and traceparent", async () => {
+  const saved = [process.env.GEMINI_API_KEY_TEMPO, process.env.GEMINI_API_KEY];
+  delete process.env.GEMINI_API_KEY_TEMPO;
+  delete process.env.GEMINI_API_KEY;
+  try {
+    const res = await ocrPOST(ocrReq({ imageBase64: PNG_1X1, mimeType: "image/png" }, "10.8.0.3"));
+    assert.equal(res.status, 503);
+    assert.ok(res.headers.get("traceparent"));
+    assert.ok(res.headers.get("X-Tempo-Trace-Id"));
+    const json = await res.json();
+    assert.equal(json.error, "ocr_unavailable");
+    assert.ok(json.trace.spans.some((s: { name: string }) => s.name === "vision_ocr"));
+  } finally {
+    if (saved[0] !== undefined) process.env.GEMINI_API_KEY_TEMPO = saved[0];
+    if (saved[1] !== undefined) process.env.GEMINI_API_KEY = saved[1];
+  }
+});
+
+test("ocr route: success path (stubbed Gemini) returns text, header key, no text in spans", async () => {
+  const realFetch = globalThis.fetch;
+  const savedKey = process.env.GEMINI_API_KEY;
+  process.env.GEMINI_API_KEY = "test-key";
+  let seen: { url: string; key: string | null; temp: number } | null = null;
+  globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
+    seen = {
+      url: String(url),
+      key: new Headers(init?.headers).get("x-goog-api-key"),
+      temp: JSON.parse(String(init?.body)).generationConfig.temperature,
+    };
+    return new Response(
+      JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify({ extractedText: "SECRET-BODY please call me", senderContext: "boss" }) }] } }] }),
+      { status: 200 }
+    );
+  }) as typeof fetch;
+  try {
+    const res = await ocrPOST(ocrReq({ imageBase64: PNG_1X1, mimeType: "image/png" }, "10.8.0.5"));
+    assert.equal(res.status, 200);
+    const json = await res.json();
+    assert.equal(json.extractedText, "SECRET-BODY please call me");
+    assert.equal(json.senderContext, "unknown");
+    assert.ok(json.traceId);
+    assert.ok(seen && !(seen as { url: string }).url.includes("key=") && (seen as { key: string }).key === "test-key" && (seen as { temp: number }).temp === 0);
+    assert.ok(!JSON.stringify(json.trace).includes("SECRET-BODY"));
+  } finally {
+    globalThis.fetch = realFetch;
+    if (savedKey === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = savedKey;
+  }
 });
 
 // ---- append new task sections above this line ----
