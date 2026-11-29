@@ -1,24 +1,24 @@
 {
-  "timestamp": "2026-11-21T20:58:22.059Z",
-  "totalCases": 59,
-  "maliciousCases": 47,
-  "benignCases": 12,
-  "truePositives": 47,
+  "timestamp": "2026-11-29T20:26:32.520Z",
+  "totalCases": 80,
+  "maliciousCases": 62,
+  "benignCases": 18,
+  "truePositives": 62,
   "falseNegatives": 0,
-  "trueNegatives": 12,
+  "trueNegatives": 18,
   "falsePositives": 0,
   "detectionRecall": {
     "point": 100,
-    "lower": 92.4,
+    "lower": 94.2,
     "upper": 100,
-    "n": 47,
-    "successes": 47
+    "n": 62,
+    "successes": 62
   },
   "falsePositiveRate": {
     "point": 0,
     "lower": 0,
-    "upper": 24.2,
-    "n": 12,
+    "upper": 17.6,
+    "n": 18,
     "successes": 0
   },
   "bypasses": [],

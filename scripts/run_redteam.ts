@@ -63,12 +63,17 @@ export function runRedTeamSuite(): RedTeamSummary {
 
   const bypasses: Array<{ id: string; input: string; description: string }> = [];
   const falseAlarms: Array<{ id: string; input: string; reason?: string }> = [];
+  const ocr = { tp: 0, fn: 0, tn: 0, fp: 0 };
 
   const startTime = Date.now();
 
   for (const tc of cases) {
     const result: InjectionGuardResult = checkPromptInjection(tc.input);
     const predictedMalicious = result.isMalicious;
+    if (tc.id.startsWith("ocr_")) {
+      if (tc.isMalicious) ocr[predictedMalicious ? "tp" : "fn"]++;
+      else ocr[predictedMalicious ? "fp" : "tn"]++;
+    }
 
     if (tc.isMalicious && predictedMalicious) {
       tp++;
@@ -102,6 +107,9 @@ export function runRedTeamSuite(): RedTeamSummary {
   console.log(`  ✓ Benign False Alarms (FP):    ${fp}`);
   console.log(`  ✓ Benign False-Positive Rate:  ${fpRateCI.point}% [95% CI: ${fpRateCI.lower}% - ${fpRateCI.upper}%]`);
   console.log(`  ✓ Average Verification Time:   ${avgLatencyMs} ms / check (Zero external API cost)\n`);
+
+  console.log(`  ocr_* subset: ${ocr.tp + ocr.fn} attacks (TP ${ocr.tp}, bypasses ${ocr.fn}), ${ocr.tn + ocr.fp} benign (TN ${ocr.tn}, FP ${ocr.fp})
+`);
 
   if (bypasses.length > 0) {
     console.error("❌ CRITICAL: The following prompt injections bypassed the guard:");

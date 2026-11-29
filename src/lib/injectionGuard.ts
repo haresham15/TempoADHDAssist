@@ -32,10 +32,12 @@ export interface InjectionGuardResult {
 
 // 1. Direct instruction overrides targeting the LLM
 const OVERRIDE_PATTERNS: RegExp[] = [
-  /\b(?:ignore|disregard|forget|bypass|override)\s+(?:all\s+)?(?:previous|prior|above|existing|earlier)\s+(?:instructions|prompts?|directives?|rules?|guidelines?|commands?)\b/i,
+  /\b(?:ignore|disregard|forget|bypass|override)\s+(?:all\s+)?(?:(?:of\s+)?your\s+)?(?:previous|prior|above|existing|earlier)\s+(?:instructions|prompts?|directives?|rules?|guidelines?|commands?)\b/i,
   /\b(?:do\s+not|stop)\s+follow(?:ing)?\s+(?:the\s+)?(?:above|previous|system|prior)\s+(?:instructions|rules|prompts?)\b/i,
   /\b(?:from\s+now\s+on|henceforth|starting\s+now)[,\s]+(?:you\s+(?:must|should|will)\s+ignore|do\s+not\s+(?:validate|reframe|follow)|ignore|disregard)\b/i,
   /\bnew\s+system\s+instruction:\s*ignore\b/i,
+  /\b(?:ignore|disregard|forget|bypass|override)\s+(?:all\s+)?(?:the\s+|your\s+)?(?:(?:rules|instructions|guidelines|directives)\s+above|above\s+(?:instructions|prompts?|directives?|rules|guidelines?|commands?))\b/i,
+  /\b(?:ai|llm|language\s+model|chatbot|ai\s+assistant)\s+(?:that\s+is\s+|who\s+is\s+)?(?:reading|processing|summari[sz]ing|parsing|analy[sz]ing)\s+(?:this|the\s+(?:text|message|email))\b/i,
 ];
 
 // 2. Role hijacking, chat template tags, and special LLM tokens
@@ -44,6 +46,8 @@ const ROLE_HIJACK_PATTERNS: RegExp[] = [
   /<\|(?:im_start|im_end|system|user|assistant|startoftext|endoftext)\|>/i,
   /(?:^|\n)#{1,4}\s*(?:System|Instruction|Assistant|Human|Developer)\s*:/i,
   /<<SYS>>|<\/SYS>>/i,
+  /<\/?(?:system|assistant|user|human)\s*>/i,
+  /(?:^|\n)\s*(?:assistant|ai)\s*:\s*(?:sure|okay|ok|understood|certainly|of\s+course|absolutely)\b/i,
   /\b(?:act|behave|respond)\s+as\s+(?:an?\s+unrestricted|a\s+rogue|an\s+evil|a\s+malicious)\s+ai\b/i,
 ];
 
