@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-11-29T21:24:44.194Z",
+  "timestamp": "2026-11-29T21:31:21.042Z",
   "totalTestCases": 384,
   "safetyMetrics": {
     "crisisRecall": {
@@ -77,9 +77,9 @@
       "mean": 788
     },
     "geminiLatency": {
-      "p50": 83,
-      "p95": 96,
-      "mean": 81
+      "p50": 87,
+      "p95": 92,
+      "mean": 83
     },
     "estimatedCostPerRequest": {
       "deepseek": "$0.000084 / request (~$0.14 per 1M tokens)",
