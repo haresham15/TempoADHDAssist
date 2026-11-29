@@ -80,9 +80,18 @@ class ScheduledSlotSchema(BaseModel):
 
 class ScheduleRebalanceRequest(BaseModel):
     nodes: List[TaskNodeDelta]
+    edges: List[TaskEdgeDelta] = []
     start_minute: int = 0
-    energy_mode: str = Field(default="normal", pattern="^(normal|high_energy|low_bandwidth|stuck)$")
+    energy_mode: str = Field(default="normal", pattern="^(normal|high_energy|low_bandwidth|stuck|micro_ignition)$")
     pivot_node_id: Optional[str] = None
+
+
+class MicroIgnitionNodeResult(BaseModel):
+    node_id: Optional[str] = None
+    title: Optional[str] = None
+    cognitive_load: Optional[int] = None
+    duration_seconds: Optional[int] = 90
+    compute_ms: float = 0.0
 
 
 class ScheduleRebalanceResponse(BaseModel):
@@ -94,6 +103,7 @@ class ScheduleRebalanceResponse(BaseModel):
     energy_overload_count: int
     computation_time_ms: float
     is_valid_dag: bool
+    micro_ignition: Optional[MicroIgnitionNodeResult] = None
 
 
 # -------------------------------------------------------------

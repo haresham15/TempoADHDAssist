@@ -85,3 +85,76 @@ def test_scheduler_speed_under_15ms():
     assert len(res.slots) == 50
     # Must comfortably satisfy <15ms requirement
     assert res.computation_time_ms < 15.0
+
+
+# ---- Task 12: deterministic micro-ignition selector ----
+from starlette.testclient import TestClient
+from backend.app.main import app
+from backend.app.core.scheduler import select_micro_ignition
+from backend.app.models.schemas import TaskNodeDelta, TaskEdgeDelta
+
+
+def _n(id, load=3, mins=15, status="PENDING", deps=None, deadline=None, deleted=False):
+    return TaskNodeDelta(id=id, title=f"T {id}", status=status, cognitive_load=load,
+                         estimated_mins=mins, parent_dependencies=deps or [],
+                         deadline_mins=deadline, hlc_timestamp="1:0:n", is_deleted=deleted)
+
+
+def _e(a, b, deleted=False):
+    return TaskEdgeDelta(from_node_id=a, to_node_id=b, hlc_timestamp="1:0:n", is_deleted=deleted)
+
+
+def test_micro_ignition_picks_lowest_load_unlocked():
+    nodes = [_n("a", 4), _n("b", 1), _n("c", 2)]
+    assert select_micro_ignition(nodes, []).id == "b"
+
+
+def test_micro_ignition_skips_blocked_by_incomplete_prereq():
+    nodes = [_n("a", 4), _n("b", 1)]
+    assert select_micro_ignition(nodes, [_e("a", "b")]).id == "a"
+
+
+def test_micro_ignition_completed_prereq_unlocks():
+    nodes = [_n("a", 4, status="COMPLETED"), _n("b", 1)]
+    assert select_micro_ignition(nodes, [_e("a", "b")]).id == "b"
+
+
+def test_micro_ignition_respects_parent_dependencies():
+    nodes = [_n("a", 4), _n("b", 1, deps=["a"])]
+    assert select_micro_ignition(nodes, []).id == "a"
+
+
+def test_micro_ignition_excludes_deleted_and_deferred():
+    nodes = [_n("a", 1, deleted=True), _n("b", 1, status="DEFERRED"), _n("c", 5)]
+    assert select_micro_ignition(nodes, []).id == "c"
+
+
+def test_micro_ignition_none_when_all_blocked():
+    nodes = [_n("a", 1, status="COMPLETED"), _n("b", 2, deps=["c"]), _n("c", 3, deps=["b"])]
+    assert select_micro_ignition(nodes, []) is None
+    assert select_micro_ignition([], []) is None
+
+
+def test_micro_ignition_tiebreak_deadline_then_id():
+    nodes = [_n("b", 2, 10, deadline=60), _n("a", 2, 10, deadline=None), _n("c", 2, 10, deadline=30)]
+    assert select_micro_ignition(nodes, []).id == "c"
+    nodes = [_n("b", 2, 10), _n("a", 2, 10)]
+    assert select_micro_ignition(nodes, []).id == "a"
+
+
+def test_rebalance_micro_ignition_endpoint():
+    client = TestClient(app)
+    body = {
+        "nodes": [_n("a", 4).model_dump(), _n("b", 1).model_dump()],
+        "edges": [_e("a", "b").model_dump()],
+        "energy_mode": "micro_ignition",
+    }
+    r = client.post("/api/v2/schedule/rebalance", json=body)
+    assert r.status_code == 200
+    d = r.json()
+    assert d["slots"] == [] and d["is_valid_dag"] is True
+    mi = d["micro_ignition"]
+    assert mi["node_id"] == "a" and mi["duration_seconds"] == 90 and mi["cognitive_load"] == 4
+    body["nodes"] = [_n("a", 1, status="COMPLETED").model_dump()]
+    d = client.post("/api/v2/schedule/rebalance", json=body).json()
+    assert d["micro_ignition"]["node_id"] is None

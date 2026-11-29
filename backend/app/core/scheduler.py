@@ -298,3 +298,34 @@ class DAGScheduler:
             computation_time_ms=round(t_diff, 3),
             is_valid_dag=True,
         )
+
+
+def select_micro_ignition(nodes, edges):
+    """
+    Deterministic 90-second ignition pick: the lowest-load unlocked DAG root.
+    O(V+E), no LLM. Min of (cognitive_load, estimated_mins, deadline_mins or +inf, id).
+    `nodes` / `edges` are TaskNodeDelta / TaskEdgeDelta (duck-typed).
+    """
+    live = {n.id: n for n in nodes if not n.is_deleted}
+    blocked: Set[str] = set()
+    for e in edges:
+        if e.is_deleted:
+            continue
+        src = live.get(e.from_node_id)
+        if src is not None and src.status != "COMPLETED":
+            blocked.add(e.to_node_id)
+    best = None
+    best_key = None
+    for n in live.values():
+        if n.status not in ("PENDING", "ACTIVE") or n.id in blocked:
+            continue
+        if any(
+            (p := live.get(pid)) is not None and p.status != "COMPLETED"
+            for pid in n.parent_dependencies
+        ):
+            continue
+        dl = n.deadline_mins if n.deadline_mins is not None else math.inf
+        key = (n.cognitive_load, n.estimated_mins, dl, n.id)
+        if best_key is None or key < best_key:
+            best, best_key = n, key
+    return best

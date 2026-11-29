@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { selectMicroIgnitionNode } from "@/lib/microIgnition";
 
 export async function POST(req: NextRequest) {
   const t0 = performance.now();
@@ -23,6 +24,18 @@ export async function POST(req: NextRequest) {
 
     // 2. Local Fallback Topological Scheduler
     const nodes = body.nodes || [];
+    if (body.energy_mode === "micro_ignition") {
+      const pick = selectMicroIgnitionNode(nodes, body.edges || []);
+      const ms = Math.round((performance.now() - t0) * 100) / 100;
+      return NextResponse.json({
+        slots: [], total_duration_mins: 0, total_penalty_score: 0, context_switch_count: 0,
+        deadlines_missed: 0, energy_overload_count: 0, computation_time_ms: ms, is_valid_dag: true,
+        micro_ignition: {
+          node_id: pick?.id ?? null, title: pick?.title ?? null, cognitive_load: pick?.cognitive_load ?? null,
+          duration_seconds: pick ? 90 : null, compute_ms: ms,
+        },
+      });
+    }
     const energyMode = body.energy_mode || "normal";
     let currentMinute = body.start_minute || 0;
     const slots = [];

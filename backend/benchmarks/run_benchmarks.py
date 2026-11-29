@@ -16,7 +16,7 @@ from typing import Dict, List
 import numpy as np
 
 from backend.app.core.hlc import HLCClock, HLCTimestamp, LWWElementSetResolver
-from backend.app.core.scheduler import DAGScheduler, TaskNodeInput
+from backend.app.core.scheduler import DAGScheduler, TaskNodeInput, select_micro_ignition
 from backend.app.core.semantic_cache import SemanticCache, compute_fast_embedding
 
 
@@ -192,12 +192,48 @@ def benchmark_semantic_cache(iterations: int = 200) -> Dict[str, float]:
     }
 
 
+def benchmark_micro_ignition(num_nodes: int = 150, iterations: int = 200) -> Dict[str, float]:
+    """Benchmarks the deterministic lowest-load-unlocked-root selector on a seeded random DAG."""
+    from backend.app.models.schemas import TaskNodeDelta, TaskEdgeDelta
+
+    rng = random.Random(1337)
+    nodes = [
+        TaskNodeDelta(
+            id=f"node-{i}", title=f"Task {i}",
+            status=rng.choice(["PENDING", "ACTIVE", "COMPLETED", "DEFERRED"]),
+            estimated_mins=rng.randint(5, 90), cognitive_load=rng.randint(1, 5),
+            deadline_mins=rng.randint(10, 600) if rng.random() < 0.5 else None,
+            hlc_timestamp="1:0:bench",
+        )
+        for i in range(num_nodes)
+    ]
+    edges = []
+    for _ in range(num_nodes * 2):
+        a = rng.randint(0, num_nodes - 2)
+        b = rng.randint(a + 1, num_nodes - 1)
+        edges.append(TaskEdgeDelta(from_node_id=f"node-{a}", to_node_id=f"node-{b}", hlc_timestamp="1:0:bench"))
+
+    latencies: List[float] = []
+    for _ in range(iterations):
+        t0 = time.perf_counter()
+        select_micro_ignition(nodes, edges)
+        latencies.append((time.perf_counter() - t0) * 1000.0)
+    return {
+        "nodes_count": num_nodes,
+        "edges_count": len(edges),
+        "iterations": iterations,
+        "p50_ms": float(np.percentile(latencies, 50)),
+        "p95_ms": float(np.percentile(latencies, 95)),
+        "p99_ms": float(np.percentile(latencies, 99)),
+    }
+
+
 def run_all_benchmarks():
     print("=" * 60)
     print(" TEMPO v2.0 PRODUCTION BENCHMARK SUITE")
     print("=" * 60)
 
-    print("\n[1/3] Benchmarking 150-Node DAG Deterministic Rescheduler...")
+    print("\n[1/4] Benchmarking 150-Node DAG Deterministic Rescheduler...")
     res_sched = benchmark_dag_rescheduling(num_nodes=150, iterations=50)
     print(f"  Nodes: {res_sched['nodes_count']} | Iterations: {res_sched['iterations']}")
     print(f"  p50 Latency: {res_sched['p50_ms']:.2f} ms")
@@ -205,7 +241,7 @@ def run_all_benchmarks():
     print(f"  p99 Latency: {res_sched['p99_ms']:.2f} ms")
     print(f"  Status: {'PASSED [PASS]' if res_sched['p95_ms'] < 12.0 else 'FAILED'}")
 
-    print("\n[2/3] Benchmarking CRDT HLC Conflict-Free Sync Engine...")
+    print("\n[2/4] Benchmarking CRDT HLC Conflict-Free Sync Engine...")
     res_sync = benchmark_crdt_hlc_sync(num_mutations=500, packet_drop_rate=0.30)
     print(f"  Mutations: {res_sync['mutations_count']} | Simulated Packet Drop: {res_sync['packet_drop_rate']*100}%")
     print(f"  Eventual Convergence Rate: {res_sync['convergence_rate_pct']:.1f}%  (Target: 100.0%)")
@@ -213,13 +249,21 @@ def run_all_benchmarks():
     print(f"  Average Merge per Mutation: {res_sync['avg_mutation_merge_us']} µs")
     print(f"  Status: {'PASSED [PASS]' if res_sync['convergence_rate_pct'] == 100.0 else 'FAILED'}")
 
-    print("\n[3/3] Benchmarking Tiered Inference & Semantic Caching...")
+    print("\n[3/4] Benchmarking Tiered Inference & Semantic Caching...")
     res_cache = benchmark_semantic_cache(iterations=300)
     print(f"  Queries: {res_cache['iterations']} | Cache Hit Rate: {res_cache['cache_hit_rate_pct']}%")
     print(f"  p50 Latency: {res_cache['p50_ms']:.3f} ms")
     print(f"  p95 Latency: {res_cache['p95_ms']:.3f} ms  (Target: < 15.0 ms)")
     print(f"  p99 Latency: {res_cache['p99_ms']:.3f} ms")
     print(f"  Status: {'PASSED [PASS]' if res_cache['p95_ms'] < 15.0 else 'FAILED'}")
+
+    print("\n[4/4] Benchmarking Deterministic Micro-Ignition Selector (no LLM)...")
+    res_mi = benchmark_micro_ignition(num_nodes=150, iterations=200)
+    print(f"  Nodes: {res_mi['nodes_count']} | Edges: {res_mi['edges_count']} | Iterations: {res_mi['iterations']}")
+    print(f"  p50 Latency: {res_mi['p50_ms']:.3f} ms")
+    print(f"  p95 Latency: {res_mi['p95_ms']:.3f} ms  (Target: < 5.0 ms)")
+    print(f"  p99 Latency: {res_mi['p99_ms']:.3f} ms")
+    print(f"  Status: {'PASSED [PASS]' if res_mi['p95_ms'] < 5.0 else 'FAILED'}")
 
     print("\n" + "=" * 60)
     print(" ALL BENCHMARKS COMPLETED WITH VERIFIED PRODUCTION TARGETS")

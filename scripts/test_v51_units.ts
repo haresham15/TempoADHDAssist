@@ -19,6 +19,9 @@ import { POST as rsdPOST } from "../src/app/api/rsd-buffer/route";
 import { validateImageFile, stripDataUrlPrefix, nextModality, firstImageFromClipboard, isStaleResponse } from "../src/lib/screenshotIntake";
 import { POST as ocrPOST } from "../src/app/api/v2/comm/extract-screenshot/route";
 
+import { selectMicroIgnitionNode } from "../src/lib/microIgnition";
+import type { LocalTaskNode, LocalTaskEdge } from "../src/lib/crdt/indexedDbStore";
+
 type Case = { name: string; fn: () => void | Promise<void> };
 const cases: Case[] = [];
 function test(name: string, fn: () => void | Promise<void>) {
@@ -366,6 +369,121 @@ test("screenshotIntake: firstImageFromClipboard ignores text items", () => {
 test("screenshotIntake: isStaleResponse detects superseded requests", () => {
   assert.equal(isStaleResponse(3, 3), false);
   assert.equal(isStaleResponse(3, 4), true);
+});
+
+// ---- Task 12: micro-ignition selector ----
+function mn(id: string, o: Partial<LocalTaskNode> = {}): LocalTaskNode {
+  return { id, title: `T ${id}`, status: "PENDING", estimated_mins: 15, cognitive_load: 3, context_tag: "deep_work", hlc_timestamp: "1:0:n", ...o };
+}
+function me(from: string, to: string, o: Partial<LocalTaskEdge> = {}): LocalTaskEdge {
+  return { from_node_id: from, to_node_id: to, hlc_timestamp: "1:0:n", ...o };
+}
+test("micro_ignition_picks_lowest_load_unlocked", () => {
+  assert.equal(selectMicroIgnitionNode([mn("a", { cognitive_load: 4 }), mn("b", { cognitive_load: 1 }), mn("c", { cognitive_load: 2 })], [])?.id, "b");
+});
+test("micro_ignition_skips_blocked_by_incomplete_prereq", () => {
+  assert.equal(selectMicroIgnitionNode([mn("a", { cognitive_load: 4 }), mn("b", { cognitive_load: 1 })], [me("a", "b")])?.id, "a");
+});
+test("micro_ignition_completed_prereq_unlocks", () => {
+  assert.equal(selectMicroIgnitionNode([mn("a", { status: "COMPLETED" }), mn("b", { cognitive_load: 1 })], [me("a", "b")])?.id, "b");
+});
+test("micro_ignition_respects_parent_dependencies", () => {
+  assert.equal(selectMicroIgnitionNode([mn("a", { cognitive_load: 4 }), mn("b", { cognitive_load: 1, parent_dependencies: ["a"] })], [])?.id, "a");
+});
+test("micro_ignition_excludes_deleted_and_deferred", () => {
+  assert.equal(selectMicroIgnitionNode([mn("a", { cognitive_load: 1, is_deleted: true }), mn("b", { cognitive_load: 1, status: "DEFERRED" }), mn("c", { cognitive_load: 5 })], [])?.id, "c");
+});
+test("micro_ignition_none_when_all_blocked", () => {
+  assert.equal(selectMicroIgnitionNode([mn("a", { status: "COMPLETED" }), mn("b", { parent_dependencies: ["c"] }), mn("c", { parent_dependencies: ["b"] })], []), null);
+  assert.equal(selectMicroIgnitionNode([], []), null);
+});
+test("micro_ignition_tiebreak_deadline_then_id", () => {
+  const base = { cognitive_load: 2, estimated_mins: 10 };
+  assert.equal(selectMicroIgnitionNode([mn("b", { ...base, deadline_mins: 60 }), mn("a", base), mn("c", { ...base, deadline_mins: 30 })], [])?.id, "c");
+  assert.equal(selectMicroIgnitionNode([mn("b", base), mn("a", base)], [])?.id, "a");
+});
+test("micro_ignition: ignores deleted edges and unknown/deleted sources", () => {
+  assert.equal(selectMicroIgnitionNode([mn("a"), mn("b", { cognitive_load: 1 })], [me("a", "b", { is_deleted: true })])?.id, "b");
+  assert.equal(selectMicroIgnitionNode([mn("b", { cognitive_load: 1 })], [me("ghost", "b")])?.id, "b");
+  assert.equal(selectMicroIgnitionNode([mn("a", { is_deleted: true }), mn("b", { cognitive_load: 1 })], [me("a", "b")])?.id, "b");
+});
+
+// seeded PRNG + random DAG (edges only point from lower to higher index, so acyclic)
+function rng(seed: number) { let s = seed >>> 0; return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296); }
+function randomDag(seed: number, n: number, m: number) {
+  const r = rng(seed);
+  const statuses: LocalTaskNode["status"][] = ["PENDING", "ACTIVE", "COMPLETED", "DEFERRED"];
+  const nodes = Array.from({ length: n }, (_, i) => mn(`n${i}`, {
+    status: statuses[Math.floor(r() * 4)], cognitive_load: 1 + Math.floor(r() * 5), estimated_mins: 5 + Math.floor(r() * 60),
+    deadline_mins: r() < 0.5 ? Math.floor(r() * 500) : undefined, is_deleted: r() < 0.1,
+    parent_dependencies: r() < 0.2 && i > 0 ? [`n${Math.floor(r() * i)}`] : undefined,
+  }));
+  const edges: LocalTaskEdge[] = [];
+  for (let k = 0; k < m; k++) {
+    const a = Math.floor(r() * (n - 1)); const b = a + 1 + Math.floor(r() * (n - 1 - a));
+    edges.push(me(`n${a}`, `n${b}`, { is_deleted: r() < 0.1 }));
+  }
+  return { nodes, edges, r };
+}
+function shuffle<T>(xs: T[], r: () => number): T[] {
+  const a = xs.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+test("micro_ignition property: shuffling node and edge order never changes the result", () => {
+  for (let seed = 1; seed <= 200; seed++) {
+    const { nodes, edges, r } = randomDag(seed, 30, 50);
+    const base = selectMicroIgnitionNode(nodes, edges)?.id ?? null;
+    const shuf = selectMicroIgnitionNode(shuffle(nodes, r), shuffle(edges, r))?.id ?? null;
+    assert.equal(shuf, base, `seed ${seed}`);
+  }
+});
+test("micro_ignition property: result is live, PENDING/ACTIVE, unblocked and minimal vs brute force", () => {
+  for (let seed = 1; seed <= 200; seed++) {
+    const { nodes, edges } = randomDag(seed, 30, 50);
+    const pick = selectMicroIgnitionNode(nodes, edges);
+    const live = new Map(nodes.filter(n => !n.is_deleted).map(n => [n.id, n]));
+    const unlocked = (n: LocalTaskNode) =>
+      live.has(n.id) && (n.status === "PENDING" || n.status === "ACTIVE") &&
+      !edges.some(e => !e.is_deleted && e.to_node_id === n.id && live.get(e.from_node_id) && live.get(e.from_node_id)!.status !== "COMPLETED") &&
+      !(n.parent_dependencies ?? []).some(p => live.get(p) && live.get(p)!.status !== "COMPLETED");
+    const cands = nodes.filter(unlocked);
+    if (cands.length === 0) { assert.equal(pick, null, `seed ${seed}`); continue; }
+    assert.ok(pick && unlocked(pick), `seed ${seed}`);
+    for (const c of cands) assert.ok(pick!.cognitive_load <= c.cognitive_load, `seed ${seed}`);
+  }
+});
+test("micro_ignition property: adding a COMPLETED prerequisite never removes a candidate", () => {
+  for (let seed = 1; seed <= 200; seed++) {
+    const { nodes, edges } = randomDag(seed, 30, 50);
+    const base = selectMicroIgnitionNode(nodes, edges);
+    if (!base) continue;
+    const done = mn("done-prereq", { status: "COMPLETED" });
+    const viaEdges = selectMicroIgnitionNode([...nodes, done], [...edges, ...nodes.map(n => me("done-prereq", n.id))]);
+    assert.equal(viaEdges?.id, base.id, `seed ${seed} edges`);
+    const viaParents = selectMicroIgnitionNode(
+      [...nodes.map(n => ({ ...n, parent_dependencies: [...(n.parent_dependencies ?? []), "done-prereq"] })), done], edges);
+    assert.equal(viaParents?.id, base.id, `seed ${seed} parents`);
+  }
+});
+test("micro_ignition property: a deleted node never wins", () => {
+  for (let seed = 1; seed <= 200; seed++) {
+    const { nodes, edges } = randomDag(seed, 30, 50);
+    const pick = selectMicroIgnitionNode(nodes, edges);
+    if (!pick) continue;
+    assert.ok(!pick.is_deleted, `seed ${seed}`);
+    const after = selectMicroIgnitionNode(nodes.map(n => (n.id === pick.id ? { ...n, is_deleted: true } : n)), edges);
+    assert.notEqual(after?.id, pick.id, `seed ${seed}`);
+  }
+});
+test("micro_ignition: 150-node p95 over 200 runs < 5 ms", () => {
+  const { nodes, edges } = randomDag(42, 150, 300);
+  const ts: number[] = [];
+  for (let i = 0; i < 200; i++) { const t = performance.now(); selectMicroIgnitionNode(nodes, edges); ts.push(performance.now() - t); }
+  ts.sort((a, b) => a - b);
+  const q = (p: number) => ts[Math.min(ts.length - 1, Math.ceil(p * ts.length) - 1)];
+  console.log(`  micro_ignition TS p50=${q(0.5).toFixed(4)}ms p95=${q(0.95).toFixed(4)}ms p99=${q(0.99).toFixed(4)}ms`);
+  assert.ok(q(0.95) < 5, `p95 ${q(0.95)}`);
 });
 
 // ---- append new task sections above this line ----

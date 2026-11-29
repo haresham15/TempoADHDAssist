@@ -8,11 +8,14 @@ with zero LLM inference dependencies.
 from __future__ import annotations
 from fastapi import APIRouter, HTTPException
 
-from backend.app.core.scheduler import DAGScheduler, TaskNodeInput, CycleDetectedException
+import time
+
+from backend.app.core.scheduler import DAGScheduler, select_micro_ignition, TaskNodeInput, CycleDetectedException
 from backend.app.models.schemas import (
     ScheduleRebalanceRequest,
     ScheduleRebalanceResponse,
-    ScheduledSlotSchema
+    ScheduledSlotSchema,
+    MicroIgnitionNodeResult,
 )
 
 router = APIRouter(prefix="/api/v2/schedule", tags=["Deterministic Scheduler"])
@@ -26,6 +29,23 @@ async def rebalance_schedule(req: ScheduleRebalanceRequest) -> ScheduleRebalance
     deadline penalties, and cognitive overload.
     Supports instant 'stuck' / 'low_bandwidth' pivot re-balancing in <15ms.
     """
+    if req.energy_mode == "micro_ignition":
+        t0 = time.perf_counter()
+        pick = select_micro_ignition(req.nodes, req.edges)
+        ms = (time.perf_counter() - t0) * 1000.0
+        return ScheduleRebalanceResponse(
+            slots=[], total_duration_mins=0, total_penalty_score=0.0,
+            context_switch_count=0, deadlines_missed=0, energy_overload_count=0,
+            computation_time_ms=ms, is_valid_dag=True,
+            micro_ignition=MicroIgnitionNodeResult(
+                node_id=pick.id if pick else None,
+                title=pick.title if pick else None,
+                cognitive_load=pick.cognitive_load if pick else None,
+                duration_seconds=90 if pick else None,
+                compute_ms=ms,
+            ),
+        )
+
     node_inputs = [
         TaskNodeInput(
             id=n.id,
