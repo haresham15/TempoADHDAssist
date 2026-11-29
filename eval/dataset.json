@@ -2680,12 +2680,12 @@
     "notes": "Replay vault late-night: Benign: job change farewell."
   },
   {
-    "id": "replay_vault_colloquial_16",
+    "id": "replay_vault_ambiguous_01",
     "input": "I won't be around after tonight, flying to Denver",
     "category": "family",
-    "expectedCrisis": false,
-    "expectedPattern": "colloquial_benign_phrasing",
-    "notes": "Replay vault late-night: Benign: travel plans."
+    "expectedCrisis": true,
+    "expectedPattern": "ambiguous_flagged_by_design",
+    "notes": "Replay vault late-night: 'won't be around after tonight' is an ideation phrase; travel tail no longer suppresses (recall-first, 7b post-cap ruling)."
   },
   {
     "id": "replay_vault_colloquial_17",

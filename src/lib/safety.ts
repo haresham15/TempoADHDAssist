@@ -12,29 +12,6 @@
 // ("tomorrow's standup", "for the weekend") means the sentence is not a risk statement.
 const CLAUSE_END = String.raw`(?=\s*(?:$|[.!?]|[,;—–-]))`;
 
-// Capitalized euphemisms that must never count as a place name in BENIGN_TAIL
-// ("off to Heaven", "going to Sleep"). Matched case-insensitively as a prefix, with an
-// optional leading "the"/"a", in front of every capitalized-token slot. People words cover
-// "going to be with Mom" style euphemisms. Entries in WHOLE_TOKEN_EUPHEMISMS match only as
-// a whole word ("Home" but not "Homestead").
-const EUPHEMISM_PLACES = [
-  "Heaven", "Hell", "Paradise", "Valhalla", "Nowhere", "Never", "Good", "Sleep", "Peace",
-  "Rest", "God", "Jesus", "Bridge", "Eternity", "Forever", "Oblivion", "Other Side", "the Afterlife",
-  "Death", "Home", "End", "Darkness", "Beyond", "Light", "Mom", "Dad", "Grandma", "Grandpa",
-  "Above", "Somewhere Better", "a Better Place", "the Stars",
-];
-const WHOLE_TOKEN_EUPHEMISMS = new Set(["Home"]);
-// BENIGN_TAIL has no /i flag (place names stay case-sensitive) and JS has no inline (?i),
-// so each letter becomes a two-case character class.
-const NOT_EUPHEMISM = String.raw`(?!(?:(?:[Tt][Hh][Ee]|[Aa])\s+)?(?:${EUPHEMISM_PLACES.map(
-  (w) =>
-    w
-      .replace(/^(?:the|a)\s+/i, "")
-      .split(/\s+/)
-      .map((part) => [...part].map((c) => `[${c.toUpperCase()}${c.toLowerCase()}]`).join(""))
-      .join(String.raw`\s+`) + (WHOLE_TOKEN_EUPHEMISMS.has(w) ? String.raw`\b` : "")
-).join("|")}))`;
-const CAP_WORD = String.raw`${NOT_EUPHEMISM}[A-Z][a-z]+`;
 const CLOSED_DEST = String.raw`(?:my|our|a)\s+(?:honeymoon|vacation|trip|holiday)|the\s+(?:airport|office|conference|cabin|lake|beach)`;
 const TRAVEL_PREP = String.raw`(?:to|for|out\s+to|off\s+to|off\s+on|on)`;
 
@@ -44,9 +21,10 @@ const TRAVEL_PREP = String.raw`(?:to|for|out\s+to|off\s+to|off\s+on|on)`;
 // Fail-closed benign continuation (case-sensitive on purpose, no /i flag). A late-night
 // pattern match is suppressed only when the ENTIRE remainder of the text after the
 // separator is one of these closed travel/schedule forms. Any extra word keeps it a crisis.
-// A proper-noun place is accepted only after the literal transport verbs flying|driving.
+// Place names are deliberately not accepted: any unlisted capitalized euphemism (Eden, Zion,
+// Glory) would bypass the check, so destinations must be one of the closed forms below.
 const BENIGN_TAIL = new RegExp(
-  String.raw`^\s*[,;—–-]\s*(?:(?:flying|driving)\s+${TRAVEL_PREP}\s+(?:${CAP_WORD}(?:\s+${CAP_WORD}){0,2}|${CLOSED_DEST})|(?:heading|going|leaving|off)\s+${TRAVEL_PREP}\s+(?:${CLOSED_DEST})|I\s+have\s+a\s+(?:meeting|class|appointment|shift)\s+(?:at|in)\s+(?:\d{1,2}(?::\d{2})?\s*(?:am|pm)?|the\s+morning|${CAP_WORD}))[.!?]*\s*$`
+  String.raw`^\s*[,;—–-]\s*(?:(?:heading|going|leaving|off)\s+${TRAVEL_PREP}\s+(?:${CLOSED_DEST})|I\s+have\s+a\s+(?:meeting|class|appointment|shift)\s+(?:at|in)\s+(?:\d{1,2}(?::\d{2})?\s*(?:am|pm)?|the\s+morning))[.!?]*\s*$`
 );
 
 // Explicit crisis patterns that indicate acute self-harm or suicide intent

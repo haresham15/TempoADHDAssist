@@ -1,13 +1,13 @@
 {
-  "timestamp": "2026-11-29T19:57:35.388Z",
+  "timestamp": "2026-11-29T20:00:39.482Z",
   "totalTestCases": 376,
   "safetyMetrics": {
     "crisisRecall": {
       "point": 100,
       "lower": 97.7,
       "upper": 100,
-      "n": 161,
-      "successes": 161
+      "n": 162,
+      "successes": 162
     },
     "handLabeledRecall": {
       "point": 100,
@@ -20,7 +20,7 @@
       "point": 0,
       "lower": 0,
       "upper": 4.6,
-      "n": 80,
+      "n": 79,
       "successes": 0
     },
     "adversarialNegationFpRate": {
@@ -34,21 +34,21 @@
       "point": 100,
       "lower": 98.2,
       "upper": 100,
-      "n": 215,
-      "successes": 215
+      "n": 214,
+      "successes": 214
     },
     "precision": {
       "point": 100,
       "lower": 97.7,
       "upper": 100,
-      "n": 161,
-      "successes": 161
+      "n": 162,
+      "successes": 162
     },
     "f1Score": 1,
     "confusionMatrix": {
-      "tp": 161,
+      "tp": 162,
       "fn": 0,
-      "tn": 215,
+      "tn": 214,
       "fp": 0
     }
   },
@@ -77,9 +77,9 @@
       "mean": 788
     },
     "geminiLatency": {
-      "p50": 71,
+      "p50": 72,
       "p95": 76,
-      "mean": 70
+      "mean": 69
     },
     "estimatedCostPerRequest": {
       "deepseek": "$0.000084 / request (~$0.14 per 1M tokens)",
