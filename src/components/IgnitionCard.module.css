@@ -1,0 +1,115 @@
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 20px;
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 24px 16px;
+  box-sizing: border-box;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  font-family: var(--font-sans);
+  color: var(--text-primary);
+}
+
+.action {
+  margin: 0;
+  font-family: var(--font-editorial);
+  font-size: 1.75rem;
+  font-weight: 500;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.permission {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.timer {
+  position: relative;
+  width: 128px;
+  height: 128px;
+  align-self: center;
+}
+
+.ring {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.track,
+.progress {
+  fill: none;
+  stroke-width: 6;
+}
+
+.track {
+  stroke: var(--border-hairline);
+}
+
+.progress {
+  stroke: var(--primary-sage);
+  stroke-linecap: round;
+}
+
+.done .progress {
+  stroke-dashoffset: 0;
+}
+
+.time {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.keep,
+.stop {
+  flex: 1 1 140px;
+  min-height: 48px;
+  padding: 0 20px;
+  border-radius: var(--radius-full);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.keep {
+  border: 1px solid var(--primary-sage);
+  background: var(--primary-sage);
+  color: var(--text-primary);
+}
+
+.stop {
+  border: 1px solid var(--border-strong);
+  background: transparent;
+  color: var(--text-primary);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

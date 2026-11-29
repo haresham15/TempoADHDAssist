@@ -1,3 +1,5 @@
+import { secondsLeft } from "./countdown";
+
 export type LocalVentRecord = {
   id: string;
   created_at: string;
@@ -33,8 +35,7 @@ export function formatSealLabel(lockedUntilIso: string): string {
 export const VAULT_SECONDS = 600;
 
 export function vaultSecondsLeft(startedAtMs: number, nowMs: number): number {
-  const left = VAULT_SECONDS - Math.floor((nowMs - startedAtMs) / 1000);
-  return Math.max(0, Math.min(VAULT_SECONDS, left));
+  return secondsLeft(startedAtMs, nowMs, VAULT_SECONDS);
 }
 
 export function canSealVault(transcripts: string[]): boolean {

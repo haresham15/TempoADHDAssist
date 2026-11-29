@@ -21,6 +21,40 @@ class AuditoryAnchorEngine {
     return this.ctx;
   }
 
+  /**
+   * Soft 528 Hz completion chime. Never creates or resumes a context, so it is
+   * safe outside a gesture: it plays only if a running context already exists
+   * (started by an earlier tap, e.g. an audio side). Otherwise it is a silent no-op.
+   */
+  public playChime(): void {
+    try {
+      const ctx = this.ctx;
+      if (!ctx || ctx.state !== 'running') return;
+      const t = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(528, t);
+      gain.gain.setValueAtTime(0.15, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.6);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.62);
+    } catch {
+      // Audio unavailable: the visual change is enough.
+    }
+  }
+
+  /** Call from a user-gesture handler so a later playChime can sound. */
+  public prime(): void {
+    try {
+      this.initContext();
+    } catch {
+      // No Web Audio.
+    }
+  }
+
   public getMode(): AnchorMode {
     return this.currentMode;
   }

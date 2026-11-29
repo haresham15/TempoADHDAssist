@@ -10,6 +10,7 @@ import {
 } from "../src/lib/schemas/v5_1";
 import { getBreathPhase } from "../src/lib/breathCadence";
 import { computeLockedUntil, isSealed, formatSealLabel, vaultSecondsLeft, canSealVault, vaultResponseAction } from "../src/lib/replayVault";
+import { secondsLeft } from "../src/lib/countdown";
 import { broadcastText } from "../src/lib/broadcast";
 import { POST as ventPOST } from "../src/app/api/vent/route";
 import { decodedBytes } from "../src/lib/ocr";
@@ -484,6 +485,17 @@ test("micro_ignition: 150-node p95 over 200 runs < 5 ms", () => {
   const q = (p: number) => ts[Math.min(ts.length - 1, Math.ceil(p * ts.length) - 1)];
   console.log(`  micro_ignition TS p50=${q(0.5).toFixed(4)}ms p95=${q(0.95).toFixed(4)}ms p99=${q(0.99).toFixed(4)}ms`);
   assert.ok(q(0.95) < 5, `p95 ${q(0.95)}`);
+});
+
+// ---- Task 13: countdown ----
+test("secondsLeft: full time at start, zero past the end", () => {
+  assert.equal(secondsLeft(0, 0, 90), 90);
+  assert.equal(secondsLeft(0, 95000, 90), 0);
+});
+test("secondsLeft: floors elapsed, clamps clock skew, matches vaultSecondsLeft", () => {
+  assert.equal(secondsLeft(0, 1999, 90), 89);
+  assert.equal(secondsLeft(5000, 1000, 90), 90);
+  assert.equal(vaultSecondsLeft(0, 30000), secondsLeft(0, 30000, 600));
 });
 
 // ---- append new task sections above this line ----

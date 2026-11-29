@@ -81,3 +81,10 @@
     border-color: rgba(143, 184, 214, 0.4);
   }
 }
+
+.suggested {
+  display: block;
+  font-size: 0.65rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+}

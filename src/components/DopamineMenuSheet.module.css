@@ -1,0 +1,157 @@
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  font-family: var(--font-sans);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.editBtn,
+.addBtn,
+.removeBtn {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-full);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.editBtn[aria-pressed="true"] {
+  border-color: var(--primary-sage);
+  color: var(--text-primary);
+}
+
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pillItem {
+  max-width: 100%;
+}
+
+.pill {
+  min-height: 44px;
+  max-width: 100%;
+  padding: 8px 16px;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-full);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.9rem;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.18s var(--easing), background-color 0.18s var(--easing);
+}
+
+.pill:hover {
+  background: var(--bg-elevated);
+}
+
+.pill.selected {
+  border-color: var(--primary-sage);
+  background: var(--bg-elevated);
+  font-weight: 600;
+}
+
+.editPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding-left: 14px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-full);
+  background: var(--bg-base);
+  font-size: 0.9rem;
+  color: var(--text-primary);
+}
+
+.pillText {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.removeBtn {
+  border: 0;
+  background: transparent;
+  flex-shrink: 0;
+}
+
+.addRow {
+  display: flex;
+  gap: 8px;
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-base);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.error {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text-primary);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* The anchor control is a nowrap pill by default; let it wrap at 390px. */
+.sides [role="region"] {
+  display: flex;
+  flex-wrap: wrap;
+  width: 100%;
+  max-width: 100%;
+  padding: 6px 8px;
+  border-radius: var(--radius-lg);
+  box-sizing: border-box;
+}
+
+.sides [role="region"] > div {
+  flex-wrap: wrap;
+}
+
+.sides button {
+  min-height: 44px;
+  padding-left: 12px;
+  padding-right: 12px;
+}
