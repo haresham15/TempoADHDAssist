@@ -612,3 +612,39 @@
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: translateY(0); }
 }
+
+.ignitionLink {
+  align-self: center;
+  min-height: 44px;
+  padding: 8px 12px;
+  background: none;
+  border: none;
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  color: var(--text-secondary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.ignitionLink:hover:not(:disabled) {
+  color: var(--text-primary);
+}
+
+.ignitionLink:focus-visible {
+  outline: 2px solid var(--primary-sage);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm, 4px);
+}
+
+.ignitionLink:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.ignitionNote {
+  margin: 0;
+  text-align: center;
+  font-size: 0.9375rem;
+  color: var(--text-secondary);
+}

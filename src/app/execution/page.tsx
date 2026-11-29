@@ -3,6 +3,9 @@
 import React, { useState, useEffect, useRef } from "react";
 import BrandHeader from "@/components/BrandHeader";
 import MissingDataCard from "@/components/MissingDataCard";
+import IgnitionCard from "@/components/IgnitionCard";
+import { IGNITION_PERMISSION_TO_STOP } from "@/lib/ignitionCache";
+import { selectMicroIgnitionNode } from "@/lib/microIgnition";
 import { localStore, LocalTaskNode, LocalTaskEdge } from "@/lib/crdt/indexedDbStore";
 import { syncEngine, SyncEngineStatus } from "@/lib/crdt/syncEngine";
 import { VADAudioStreamer, VoiceStreamEvent } from "@/lib/audio/vadStreamer";
@@ -60,6 +63,10 @@ export default function ExecutionEnginePage() {
   const [scheduleSlots, setScheduleSlots] = useState<ScheduledSlot[]>([]);
   const [rescheduleLatency, setRescheduleLatency] = useState<number | null>(null);
   const [energyMode, setEnergyMode] = useState<"normal" | "stuck">("normal");
+
+  // 90-second ignition (local, zero network)
+  const [ignitionAction, setIgnitionAction] = useState<string | null>(null);
+  const [ignitionNote, setIgnitionNote] = useState("");
 
   // Voice Stream State
   const [isRecording, setIsRecording] = useState(false);
@@ -244,6 +251,16 @@ export default function ExecutionEnginePage() {
     const nextMode = energyMode === "stuck" ? "normal" : "stuck";
     setEnergyMode(nextMode);
     triggerRebalance(tasks, nextMode);
+  };
+
+  const handleJustNinety = () => {
+    const node = selectMicroIgnitionNode(tasks, edges);
+    if (node) {
+      setIgnitionNote("");
+      setIgnitionAction("Start on: " + node.title);
+    } else {
+      setIgnitionNote("Nothing unlocked right now — add a tiny task first.");
+    }
   };
 
   // Voice Stream Toggle with VAD
@@ -471,15 +488,30 @@ export default function ExecutionEnginePage() {
               </p>
             </div>
 
-            <button
-              className={styles.pivotBtn}
-              onClick={handlePivotStuck}
-              title="Prioritizes ready low-friction momentum tasks in <15ms"
-            >
-              <RotateCcw size={15} />
-              <span>{energyMode === "stuck" ? "Reset Normal Focus" : "I'm Stuck / Low Bandwidth"}</span>
-            </button>
+            <div className={styles.pivotGroup}>
+              <button
+                className={styles.pivotBtn}
+                onClick={handlePivotStuck}
+                title="Prioritizes ready low-friction momentum tasks in <15ms"
+              >
+                <RotateCcw size={15} />
+                <span>{energyMode === "stuck" ? "Reset Normal Focus" : "I'm Stuck / Low Bandwidth"}</span>
+              </button>
+              <button type="button" className={styles.ignitionLink} onClick={handleJustNinety}>
+                Just give me 90 seconds
+              </button>
+            </div>
           </div>
+
+          {ignitionNote && <p className={styles.ignitionNote} role="status">{ignitionNote}</p>}
+          {ignitionAction && (
+            <IgnitionCard
+              action={ignitionAction}
+              permissionToStop={IGNITION_PERMISSION_TO_STOP}
+              onKeepGoing={() => setIgnitionAction(null)}
+              onStop={() => setIgnitionAction(null)}
+            />
+          )}
 
           {/* Goal Compiler Input */}
           <div className={styles.compilerInputBox}>

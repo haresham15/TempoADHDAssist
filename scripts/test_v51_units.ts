@@ -20,6 +20,8 @@ import { POST as rsdPOST } from "../src/app/api/rsd-buffer/route";
 import { validateImageFile, stripDataUrlPrefix, nextModality, firstImageFromClipboard, isStaleResponse } from "../src/lib/screenshotIntake";
 import { POST as ocrPOST } from "../src/app/api/v2/comm/extract-screenshot/route";
 
+import { normalizeIgnitionKey, getIgnition, setIgnition, fallbackIgnition } from "../src/lib/ignitionCache";
+import { MicroIgnitionResponseSchema } from "../src/lib/schemas/v5_1";
 import { selectMicroIgnitionNode } from "../src/lib/microIgnition";
 import type { LocalTaskNode, LocalTaskEdge } from "../src/lib/crdt/indexedDbStore";
 
@@ -503,6 +505,33 @@ test("ignitionPhase: running, done at 0, stop wins over done", () => {
   assert.equal(ignitionPhase(0, false), "done");
   assert.equal(ignitionPhase(0, true), "stopped");
   assert.equal(ignitionPhase(30, true), "stopped");
+});
+
+test("normalizeIgnitionKey: case, punctuation and whitespace collapse to one key", () => {
+  assert.equal(normalizeIgnitionKey("  Write the REPORT!! "), normalizeIgnitionKey("write the report"));
+  assert.ok(normalizeIgnitionKey("a").startsWith("ignition:v1:"));
+});
+
+test("fallbackIgnition: always schema-valid, even for a 1000-char task", () => {
+  const f = fallbackIgnition("x".repeat(1000));
+  MicroIgnitionResponseSchema.parse(f);
+  assert.ok(f.ignitionAction.length <= 180);
+  assert.equal(f.permissionToStop, "Stopping at 90 seconds still counts. You started.");
+  assert.equal(f.recommendedSide, "brown_noise");
+});
+
+test("ignitionCache: LRU hit after set is under 1 ms with no Upstash env", async () => {
+  delete process.env.UPSTASH_REDIS_REST_URL;
+  delete process.env.UPSTASH_REDIS_REST_TOKEN;
+  const k = normalizeIgnitionKey("lru probe");
+  const v = fallbackIgnition("lru probe");
+  await setIgnition(k, v);
+  const t0 = performance.now();
+  const hit = await getIgnition(k);
+  const dt = performance.now() - t0;
+  assert.deepEqual(hit, v);
+  assert.ok(dt < 1, `hit took ${dt}ms`);
+  assert.equal(await getIgnition(normalizeIgnitionKey("never set")), null);
 });
 
 // ---- append new task sections above this line ----

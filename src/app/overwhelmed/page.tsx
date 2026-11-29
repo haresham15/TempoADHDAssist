@@ -7,6 +7,9 @@ import SpatialSpotlight from "@/components/SpatialSpotlight";
 import { SpatialItem } from "@/app/api/chunk-spatial/route";
 import AudioAnchorControl from "@/components/AudioAnchorControl";
 import BodyDoublingSyndicate from "@/components/BodyDoublingSyndicate";
+import IgnitionCard from "@/components/IgnitionCard";
+import { fallbackIgnition } from "@/lib/ignitionCache";
+import type { SideMode } from "@/lib/schemas/v5_1";
 import { 
   ChevronLeft, 
   Zap, 
@@ -44,6 +47,9 @@ export default function Overwhelmed() {
   const [isCrisis, setIsCrisis] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [ignition, setIgnition] = useState<{ action: string; permissionToStop: string; side?: SideMode } | null>(null);
+  const [ignitionBusy, setIgnitionBusy] = useState(false);
+  const [ignitionDone, setIgnitionDone] = useState(false);
 
   const handleImageSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -159,6 +165,34 @@ export default function Overwhelmed() {
     }
   };
 
+  const startIgnition = async (text: string) => {
+    const t = text.trim();
+    if (!t || ignitionBusy) return;
+    setIgnitionBusy(true);
+    setIgnitionDone(false);
+    setError("");
+    try {
+      const res = await fetch("/api/chunk-task", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ task: t, granularity: "micro_ignition" }),
+        signal: AbortSignal.timeout(5000),
+      });
+      const data = await res.json();
+      if (data?.isCrisis) {
+        setIsCrisis(true);
+        return;
+      }
+      if (!res.ok || typeof data?.ignitionAction !== "string") throw new Error("ignition unavailable");
+      setIgnition({ action: data.ignitionAction, permissionToStop: data.permissionToStop, side: data.recommendedSide });
+    } catch {
+      const f = fallbackIgnition(t);
+      setIgnition({ action: f.ignitionAction, permissionToStop: f.permissionToStop, side: f.recommendedSide });
+    } finally {
+      setIgnitionBusy(false);
+    }
+  };
+
   const toggleStep = (index: number) => {
     setCompletedSteps((prev) => {
       const next = new Set(prev);
@@ -242,8 +276,21 @@ export default function Overwhelmed() {
         </span>
       </div>
 
+      {ignition ? (
+        <IgnitionCard
+          action={ignition.action}
+          permissionToStop={ignition.permissionToStop}
+          recommendedSide={ignition.side}
+          onKeepGoing={() => setIgnition(null)}
+          onStop={() => {
+            setIgnition(null);
+            setIgnitionDone(true);
+          }}
+        />
+      ) : null}
+
       {/* 1. Crisis View */}
-      {isCrisis ? (
+      {ignition ? null : isCrisis ? (
         <section className={styles.crisisSection} aria-live="assertive">
           <div className={styles.crisisCard}>
             <h2 className={styles.crisisTitle}>A pause for something heavier</h2>
@@ -339,6 +386,15 @@ export default function Overwhelmed() {
               >
                 {loading ? "Breaking into micro-steps..." : "Break Down into Micro-Steps"}
               </button>
+              <button
+                type="button"
+                className={styles.ignitionLink}
+                onClick={() => startIgnition(task)}
+                disabled={loading || ignitionBusy || !task.trim()}
+              >
+                {ignitionBusy ? "Finding a first move..." : "Still frozen? Give me 90 seconds."}
+              </button>
+              {ignitionDone && <p className={styles.ignitionNote} role="status">That counted. You started.</p>}
             </form>
           ) : (
             <div className={styles.photoZoneWrapper}>
@@ -422,6 +478,15 @@ export default function Overwhelmed() {
                 <CheckCircle2 size={16} />
                 <span>Mark Step Complete</span>
               </button>
+              <button
+                type="button"
+                className={styles.ignitionLink}
+                onClick={() => startIgnition(steps[currentStepIndex])}
+                disabled={ignitionBusy}
+              >
+                {ignitionBusy ? "Finding a first move..." : "Still frozen? Give me 90 seconds."}
+              </button>
+              {ignitionDone && <p className={styles.ignitionNote} role="status">That counted. You started.</p>}
             </div>
           ) : (
             /* All Steps Checklist */
