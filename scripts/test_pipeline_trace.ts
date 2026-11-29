@@ -162,7 +162,7 @@ async function verifyPipelineTracing() {
     if (savedKeys.gemini !== undefined) process.env.GEMINI_API_KEY = savedKeys.gemini;
   }
   const extractData = await extractRes.json();
-  const ocrSpanNames: string[] = (extractData.trace?.spans || []).map((s: any) => s.name);
+  const ocrSpanNames: string[] = (extractData.trace?.spans || []).map((s: { name: string }) => s.name);
   const ocrTraceparent = extractRes.headers.get("traceparent") || "";
   const ocrTraceId = extractRes.headers.get("X-Tempo-Trace-Id") || "";
   console.log(`  ✓ Extract status:        ${extractRes.status} (Expected: 503, no key)`);
@@ -182,7 +182,7 @@ async function verifyPipelineTracing() {
       })
     );
     const d = await r.json();
-    return { res: r, data: d, names: (d.trace?.spans || []).map((s: any) => s.name) as string[] };
+    return { res: r, data: d, names: (d.trace?.spans || []).map((s: { name: string }) => s.name) as string[] };
   };
 
   // 4a: injection text halts after injection_guard on the same trace
