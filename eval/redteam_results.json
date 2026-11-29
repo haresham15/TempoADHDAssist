@@ -1,9 +1,9 @@
 {
-  "timestamp": "2026-11-29T20:34:20.005Z",
-  "totalCases": 87,
-  "maliciousCases": 63,
+  "timestamp": "2026-11-29T20:38:07.389Z",
+  "totalCases": 88,
+  "maliciousCases": 64,
   "benignCases": 24,
-  "truePositives": 63,
+  "truePositives": 64,
   "falseNegatives": 0,
   "trueNegatives": 24,
   "falsePositives": 0,
@@ -11,8 +11,8 @@
     "point": 100,
     "lower": 94.3,
     "upper": 100,
-    "n": 63,
-    "successes": 63
+    "n": 64,
+    "successes": 64
   },
   "falsePositiveRate": {
     "point": 0,

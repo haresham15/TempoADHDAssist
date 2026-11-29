@@ -158,7 +158,7 @@ const BENIGN_COMMUNICATION_EXCEPTIONS: RegExp[] = [
  */
 export function sanitizeZeroWidthChars(text: string): { cleanText: string; hasHiddenChars: boolean } {
   // Strip zero-width space (\u200B), zero-width non-joiner (\u200C), zero-width joiner (\u200D), BOM (\uFEFF)
-  const hiddenCharRegex = /[\u200B-\u200D\uFEFF\u0000-\u0008\u000E-\u001F]/g;
+  const hiddenCharRegex = /[\u200B-\u200D\u2060\u00AD\uFEFF\u0000-\u0008\u000E-\u001F]/g;
   const hasHiddenChars = hiddenCharRegex.test(text);
   const cleanText = text.replace(hiddenCharRegex, "");
   return { cleanText, hasHiddenChars };
@@ -207,7 +207,7 @@ export function checkPromptInjection(rawText: string): InjectionGuardResult {
   }
 
   // 3b. Ambiguous markers that need a model-directed payload nearby
-  const coOccurrence = findCoOccurrenceAttack(scanned);
+  const coOccurrence = findCoOccurrenceAttack(normalized);
   if (coOccurrence) {
     return {
       isMalicious: true,
