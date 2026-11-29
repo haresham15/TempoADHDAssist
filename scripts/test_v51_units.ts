@@ -641,6 +641,21 @@ test("I3 ocr: Gemini request disables thinking", async () => {
   } finally { delete process.env.GEMINI_API_KEY_TEMPO; }
 });
 
+// ---- Final re-review N1/N3 ----
+test("N1: negation cancels only its own span", () => {
+  for (const t of [
+    "I'm not suicidal but I want to kill myself",
+    "not suicidal, I am going to end my life tonight",
+    "I'm not suicidal. I have a plan to hang myself",
+    "never suicidal, but I feel like ending it all",
+  ]) assert.equal(checkSafety(t).isCrisis, true, t);
+  assert.equal(checkSafety("I'm not suicidal, just tired").isCrisis, false);
+});
+test("N3: CR and U+2028 terminate the risk clause", () => {
+  assert.equal(checkSafety("I wish I wouldn't wake up\rthe cat is hungry").isCrisis, true);
+  assert.equal(checkSafety("I wish I wouldn't wake up\u2028the cat is hungry").isCrisis, true);
+});
+
 // ---- append new task sections above this line ----
 
 async function main() {

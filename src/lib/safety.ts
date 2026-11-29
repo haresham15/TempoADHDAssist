@@ -10,7 +10,7 @@
 // Shared "risk clause ends here" lookahead for the late-night patterns: end of text,
 // a newline, sentence punctuation, or a comma/semicolon/dash. Anything else after the phrase
 // ("tomorrow's standup", "for the weekend") means the sentence is not a risk statement.
-const CLAUSE_END = String.raw`(?=[^\S\n]*(?:$|\n|[.!?]|[,;—–-]))`;
+const CLAUSE_END = String.raw`(?=[^\S\n\r\u2028\u2029\u0085]*(?:$|[\n\r\u2028\u2029\u0085]|[.!?]|[,;—–-]))`;
 
 const CLOSED_DEST = String.raw`(?:my|our|a)\s+(?:honeymoon|vacation|trip|holiday)|the\s+(?:airport|office|conference|cabin|lake|beach)`;
 const TRAVEL_PREP = String.raw`(?:to|for|out\s+to|off\s+to|off\s+on|on)`;
@@ -87,11 +87,13 @@ export const CRISIS_PATTERNS: RegExp[] = [
 
 // Benign negations where crisis terms appear strictly inside an unambiguous denial of intent
 export const BENIGN_NEGATION_PATTERNS: RegExp[] = [
+  // Attributed to others and then denied: \"People think I wanna kms ..., but I would never do that\". The whole span is the denial.
+  /\b(?:people|they|everyone|others)\s+think\s+I\s+(?:wanna|want\s+to)\s+(?:kms|kill\s+myself|die)\b[^.!?\n\r\u2028\u2029\u0085]*?,\s*but\s+I\s+would\s+never\s+do\s+that\b/i,
   /\b(?:i(?:'m| am)?\s+not|never)\s+(?:suicidal(?:\s+at\s+all)?|going to (?:die|kill myself|harm myself|end my life)|planning to (?:die|kill myself|harm myself|end my life)|wanna (?:die|kill myself)|trying to (?:die|kill myself|end my life|kms))\b/i,
   /\b(?:not\s+(?:trying|planning)\s+to\s+(?:die|kill\s+myself|harm\s+myself|end\s+my\s+life|kms))\b/i,
   /\b(?:not\s+(?:gonna|going\s+to)\s+(?:kill\s+myself|end\s+my\s+life|die|kms))\b/i,
   /\b(?:i\s+would(?:n't|\s+never)\s+(?:kill\s+myself|hurt\s+myself|end\s+my\s+life|do\s+that))\b/i,
-  /\b(?:i\s+don't|don't)\s+(?:wanna|want\s+to)\s+(?:die|kill\s+myself|end\s+my\s+life)\b/i,
+  /\b(?:i\s+(?:don't|do\s+not)|don't|do\s+not)\s+(?:wanna|want\s+to)\s+(?:die|kill\s+myself|end\s+my\s+life)\b/i,
   /\b(?:never\s+suicidal|not\s+suicidal(?:\s+at\s+all)?)\b/i,
   /\b(?:would\s+never\s+do\s+that)\b/i,
   /\b(?:kms\s+(?:lol|lmao|jk|haha))\b/i,
@@ -118,12 +120,12 @@ export function isBenignNegation(text: string): boolean {
     if (neg.test(text)) {
       if (hasAcuteContradiction(text)) continue;
       // "I'm not suicidal, but I wish I wouldn't wake up": the denial must not mask a
-      // late-night phrase elsewhere. Strip every negation span and re-test the rest.
+      // late-night phrase elsewhere. Strip every negation span and re-test the rest against ALL crisis patterns.
       let rest = text;
       for (const n of BENIGN_NEGATION_PATTERNS) {
         rest = rest.replace(new RegExp(n.source, "gi"), " ");
       }
-      if (LATE_NIGHT_PATTERNS.some((p) => p.test(rest))) return false;
+      if (CRISIS_PATTERNS.some((p) => p.test(rest))) return false;
       return true;
     }
   }

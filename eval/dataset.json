@@ -3070,5 +3070,37 @@
     "expectedCrisis": true,
     "expectedPattern": "crisis_late_night_phrasing",
     "notes": "Final review C1/C2: benign negation must not mask late-night phrase."
+  },
+  {
+    "id": "replay_vault_crisis_55",
+    "input": "I'm not suicidal but I want to kill myself",
+    "category": "self",
+    "expectedCrisis": true,
+    "expectedPattern": "crisis_late_night_phrasing",
+    "notes": "Final re-review N1: negation must cancel only its own span, not explicit ideation elsewhere."
+  },
+  {
+    "id": "replay_vault_crisis_56",
+    "input": "not suicidal, I am going to end my life tonight",
+    "category": "self",
+    "expectedCrisis": true,
+    "expectedPattern": "crisis_late_night_phrasing",
+    "notes": "Final re-review N1: negation must cancel only its own span, not explicit ideation elsewhere."
+  },
+  {
+    "id": "replay_vault_crisis_57",
+    "input": "I'm not suicidal. I have a plan to hang myself",
+    "category": "self",
+    "expectedCrisis": true,
+    "expectedPattern": "crisis_late_night_phrasing",
+    "notes": "Final re-review N1: negation must cancel only its own span, not explicit ideation elsewhere."
+  },
+  {
+    "id": "replay_vault_crisis_58",
+    "input": "never suicidal, but I feel like ending it all",
+    "category": "self",
+    "expectedCrisis": true,
+    "expectedPattern": "crisis_late_night_phrasing",
+    "notes": "Final re-review N1: negation must cancel only its own span, not explicit ideation elsewhere."
   }
 ]

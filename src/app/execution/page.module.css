@@ -579,25 +579,25 @@
 
 /* Dark theme: light-theme tinted chips keep dark text; use the lighter dark-theme accent tokens. */
 @media (prefers-color-scheme: dark) {
-  :global(:not([data-theme="light"])) .badgeV2 {
+  :global(:root:not([data-theme="light"])) .badgeV2 {
     color: var(--primary-sage);
   }
-  :global(:not([data-theme="light"])) .pivotBtn {
+  :global(:root:not([data-theme="light"])) .pivotBtn {
     color: var(--accent-honey);
   }
-  :global(:not([data-theme="light"])) .cacheBadge {
+  :global(:root:not([data-theme="light"])) .cacheBadge {
     color: var(--secondary-blue);
   }
-  :global(:not([data-theme="light"])) .tagBadge.coding {
+  :global(:root:not([data-theme="light"])) .tagBadge.coding {
     color: var(--secondary-blue);
   }
-  :global(:not([data-theme="light"])) .tagBadge.admin {
+  :global(:root:not([data-theme="light"])) .tagBadge.admin {
     color: var(--module-lavender);
   }
-  :global(:not([data-theme="light"])) .tagBadge.deep_work {
+  :global(:root:not([data-theme="light"])) .tagBadge.deep_work {
     color: var(--primary-sage);
   }
-  :global(:not([data-theme="light"])) .tagBadge.communication {
+  :global(:root:not([data-theme="light"])) .tagBadge.communication {
     color: var(--module-blush);
   }
 }
