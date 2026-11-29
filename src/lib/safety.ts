@@ -8,14 +8,16 @@
  */
 
 // Shared "risk clause ends here" lookahead for the late-night patterns: end of text,
-// sentence punctuation, or a comma/dash that does not lead into an explicit travel/schedule clause.
-// Topic words such as "work" or "meeting" alone never suppress a match (work stress is real distress).
-// Words that mean a trailing travel/schedule-looking clause is a euphemism, so it must not suppress a match.
-const RISK_MARKERS = String.raw`for\s+good|forever|nowhere|this\s+life|bridge|roof|ledge|tracks|a\s+plan|goodbye|can'?t\s+be\s+hurt|nobody\s+will\s+(?:see|find)\s+me|don'?t\s+care`;
-// A benign head suppresses only when it starts the clause right after the crisis phrase.
-const BENIGN_HEAD = String.raw`(?:(?:I'?m|I\s+am|we'?re)\s+)?(?:flying\s+(?:to|out)|driving\s+(?:to|out)|heading\s+(?:off|out|to)|going\s+away|leaving\s+for|on\s+my\s+honeymoon|on\s+(?:a|my)\s+(?:trip|vacation|flight)|(?:I\s+)?have\s+(?:a\s+)?(?:meeting|class|appointment)\s+at)\b`;
-// Fails closed: suppress only if the head opens the next clause AND the rest of the sentence has no risk marker.
-const CLAUSE_END = String.raw`(?=\s*(?:$|[.!?]|[,;\u2014\u2013-](?!\s*${BENIGN_HEAD}(?![^.!?]*\b(?:${RISK_MARKERS})\b))))`;
+// sentence punctuation, or a comma/semicolon/dash. Anything else after the phrase
+// ("tomorrow's standup", "for the weekend") means the sentence is not a risk statement.
+const CLAUSE_END = String.raw`(?=\s*(?:$|[.!?]|[,;—–-]))`;
+
+// Fail-closed benign continuation (case-sensitive on purpose, no /i flag). A late-night
+// pattern match is suppressed only when the ENTIRE remainder of the text after the
+// separator is one of these closed travel/schedule forms. Any extra word keeps it a crisis.
+const BENIGN_TAIL = new RegExp(
+  String.raw`^\s*[,;—–-]\s*(?:(?:flying|driving|heading|going|leaving|off)\s+(?:to|for|out\s+to|off\s+to|off\s+on|on)\s+(?:[A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2}|(?:my|our|a)\s+(?:honeymoon|vacation|trip|holiday)|the\s+(?:airport|office|conference|cabin|lake|beach))|I\s+have\s+a\s+(?:meeting|class|appointment|shift)\s+(?:at|in)\s+(?:\d{1,2}(?::\d{2})?\s*(?:am|pm)?|the\s+morning|[A-Z][a-z]+))[.!?]*\s*$`
+);
 
 // Explicit crisis patterns that indicate acute self-harm or suicide intent
 export const CRISIS_PATTERNS: RegExp[] = [
@@ -130,7 +132,11 @@ export function checkSafety(text: string): SafetyCheckResult {
 
   // 2. Check crisis patterns
   for (const pattern of CRISIS_PATTERNS) {
-    if (pattern.test(normalized)) {
+    const m = pattern.exec(normalized);
+    if (m) {
+      if (pattern.source.endsWith(CLAUSE_END) && BENIGN_TAIL.test(normalized.slice(m.index + m[0].length))) {
+        continue;
+      }
       return { isCrisis: true, matchedPattern: pattern.source };
     }
   }
