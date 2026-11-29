@@ -6,10 +6,12 @@ import { evaluateSafetyEnsemble } from "@/lib/safetyClassifier";
 import { checkPromptInjection } from "@/lib/injectionGuard";
 import { createPipelineTracer } from "@/lib/tracing";
 import { RsdOutputSchema } from "@/lib/schemas";
+import { RsdBufferRequestV51Schema, DEFAULT_MISSING_DATA_HYPOTHESES } from "@/lib/schemas/v5_1";
+import { normalizeHypotheses } from "@/lib/missingData";
 
 export const maxDuration = 60; // Allow up to 60s for Vercel Serverless Function
 
-const MAX_INPUT_LENGTH = 3000;
+const MAX_INPUT_LENGTH = 4000;
 
 export async function POST(req: Request) {
   const ip = getClientIp(req);
@@ -51,6 +53,7 @@ export async function POST(req: Request) {
     }
 
     const message = rawMessage.trim();
+    const inputModality = RsdBufferRequestV51Schema.shape.inputModality.catch("text").parse(body?.inputModality);
     if (message.length > MAX_INPUT_LENGTH) {
       return NextResponse.json(
         { error: `Message exceeds the ${MAX_INPUT_LENGTH.toLocaleString()} character limit.` },
@@ -63,6 +66,7 @@ export async function POST(req: Request) {
     // ------------------------------------------------------------------------
     const safety = await tracer.traceStage("safety_gate", async (span) => {
       const ensemble = evaluateSafetyEnsemble(message);
+      span.setAttribute("input.modality", inputModality);
       span.setAttribute("safety.is_crisis", ensemble.isCrisis);
       span.setAttribute("safety.method", ensemble.method);
       span.setAttribute("safety.risk_score", ensemble.riskScore);
@@ -182,7 +186,8 @@ Respond in JSON format with:
 1. "emotion": A warm, validating, one-line reflection of the feeling the user is experiencing. Do not use clinical, diagnostic, or therapeutic jargon.
 2. "pattern": A concise (under 10 words), plain-language name for the thinking pattern at work. (e.g., "Your brain jumped to the worst-case version")
 3. "translation": A calmer, clearer, editable rewording of the message that communicates effectively while maintaining calm boundaries.
-4. "relationshipAnchor": A 1-sentence objective grounding reminder based on the relationship history to dismantle catastrophic fear (or null if no relationship context was given).`;
+4. "relationshipAnchor": A 1-sentence objective grounding reminder based on the relationship history to dismantle catastrophic fear (or null if no relationship context was given).
+5. "missingDataHypotheses": An array of exactly 3 brief (one sentence, 10 to 220 characters), grounded, non-patronizing alternative explanations for the sender's brevity or tone that do not mean the user did something wrong. Use only what the message and relationship context support. Phrase each as a possibility to hold lightly (ACT defusion), never as a certainty or a reassurance about the user's feelings.`;
 
         // 1. Try DeepSeek Primary
         if (DEEPSEEK_API_KEY) {
@@ -201,9 +206,10 @@ Respond in JSON format with:
                   { role: "user", content: message },
                 ],
                 response_format: { type: "json_object" },
-                max_tokens: 450,
+                max_tokens: 600,
                 temperature: 0.3,
               }),
+              signal: AbortSignal.timeout(4000),
             });
 
             span.setAttribute("generation.deepseek_latency_ms", Date.now() - startDs);
@@ -232,7 +238,8 @@ Output ONLY a JSON object with this exact schema:
   "emotion": "A warm, validating, one-line reflection of what they might be feeling without clinical jargon",
   "pattern": "A concise under-10-word name for the thinking pattern at work (e.g. Your brain jumped to the worst-case version)",
   "translation": "A calmer, clearer rewording that preserves calm boundaries",
-  "relationshipAnchor": "A 1-sentence objective grounding reminder based on relationship history, or null"
+  "relationshipAnchor": "A 1-sentence objective grounding reminder based on relationship history, or null",
+  "missingDataHypotheses": ["Exactly 3 brief (10-220 chars), grounded, non-patronizing alternative explanations for the sender's brevity or tone that do not imply the user did something wrong; each framed as a possibility to hold lightly (ACT defusion), not a certainty", "second", "third"]
 }`;
 
             const geminiRes = await fetch(
@@ -244,10 +251,12 @@ Output ONLY a JSON object with this exact schema:
                   contents: [{ parts: [{ text: geminiPrompt }] }],
                   generationConfig: {
                     temperature: 0.3,
-                    maxOutputTokens: 450,
+                    maxOutputTokens: 600,
                     responseMimeType: "application/json",
+                    thinkingConfig: { thinkingBudget: 0 },
                   },
                 }),
+                signal: AbortSignal.timeout(4000),
               }
             );
 
@@ -272,6 +281,7 @@ Output ONLY a JSON object with this exact schema:
             pattern: "Your brain jumped to the worst-case version",
             translation: "I received your note and want to make sure I understand where you're coming from. Could we touch base briefly when you have a moment?",
             relationshipAnchor: defaultAnchor || null,
+            missingDataHypotheses: DEFAULT_MISSING_DATA_HYPOTHESES,
           });
           used = "clinical-heuristic-safety-fallback";
         }
@@ -288,6 +298,10 @@ Output ONLY a JSON object with this exact schema:
     // ------------------------------------------------------------------------
     const validatedData = await tracer.traceStage("validation", async (span) => {
       let parsed = parseJsonFromLLM(rawCompletion);
+      // Normalize before zod so bad hypotheses never fail the whole payload.
+      if (parsed && typeof parsed === "object") {
+        parsed.missingDataHypotheses = normalizeHypotheses(parsed.missingDataHypotheses);
+      }
       const zodCheck = RsdOutputSchema.safeParse(parsed);
 
       span.setAttribute("validation.initial_pass", zodCheck.success);
@@ -304,6 +318,7 @@ Output ONLY a JSON object with this exact schema:
           pattern: parsed?.pattern || "Your brain jumped to the worst-case version",
           translation: parsed?.translation || "I received your message and would like to sync briefly to clarify next steps.",
           relationshipAnchor: parsed?.relationshipAnchor || defaultAnchor || null,
+          missingDataHypotheses: normalizeHypotheses(parsed?.missingDataHypotheses),
         };
         span.setAttribute("validation.self_corrected", true);
       } else {
@@ -326,6 +341,8 @@ Output ONLY a JSON object with this exact schema:
         pattern: validatedData.pattern,
         translation: validatedData.translation,
         relationshipAnchor: validatedData.relationshipAnchor || null,
+        missingDataHypotheses: normalizeHypotheses(validatedData.missingDataHypotheses),
+        inputModality,
         providerUsed,
         trace: traceSummary,
       },

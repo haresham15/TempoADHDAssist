@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MissingDataHypothesesSchema } from "./schemas/v5_1";
 
 /**
  * Zod Schema for RSD Communication Buffer LLM Output
@@ -21,6 +22,7 @@ export const RsdOutputSchema = z.object({
     .string()
     .nullable()
     .optional(),
+  missingDataHypotheses: MissingDataHypothesesSchema.optional(),
 });
 
 export type RsdOutput = z.infer<typeof RsdOutputSchema>;

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import BrandHeader from "@/components/BrandHeader";
+import MissingDataCard from "@/components/MissingDataCard";
 import { localStore, LocalTaskNode, LocalTaskEdge } from "@/lib/crdt/indexedDbStore";
 import { syncEngine, SyncEngineStatus } from "@/lib/crdt/syncEngine";
 import { VADAudioStreamer, VoiceStreamEvent } from "@/lib/audio/vadStreamer";
@@ -739,6 +740,10 @@ export default function ExecutionEnginePage() {
                   </span>
                 </div>
               </div>
+
+              {Array.isArray(commResult.missingDataHypotheses) && (
+                <MissingDataCard hypotheses={commResult.missingDataHypotheses} headingLevel={3} />
+              )}
 
               {/* Three Parallel Vectors Grid */}
               <div className={styles.commVectorGrid}>

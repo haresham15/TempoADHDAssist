@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
+import { normalizeHypotheses } from "@/lib/missingData";
 
 export async function POST(req: Request) {
   const ip = getClientIp(req);
@@ -13,7 +14,7 @@ export async function POST(req: Request) {
 
   try {
     const body = await req.json().catch(() => ({}));
-    const { originalMessage, translation, pattern, emotion, userReframe, relationshipCategory } = body;
+    const { originalMessage, translation, pattern, emotion, userReframe, relationshipCategory, inputModality, missingDataHypotheses } = body;
 
     if (!originalMessage || typeof originalMessage !== "string" || !originalMessage.trim()) {
       return NextResponse.json({ error: "Original message is required." }, { status: 400 });
@@ -26,7 +27,7 @@ export async function POST(req: Request) {
     const trimmedOriginal = originalMessage.trim();
     const trimmedTranslation = translation.trim();
 
-    if (trimmedOriginal.length > 3000 || trimmedTranslation.length > 3000) {
+    if (trimmedOriginal.length > 4000 || trimmedTranslation.length > 3000) {
       return NextResponse.json({ error: "Content exceeds maximum length." }, { status: 400 });
     }
 
@@ -38,10 +39,14 @@ export async function POST(req: Request) {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
 
-    const distortionsPayload: Record<string, string> = {
+    const modality = inputModality === "screenshot" ? "screenshot" : "text";
+
+    const distortionsPayload: Record<string, string | string[]> = {
       emotion: emotion || "Reflected emotion",
       pattern: pattern || "Thinking pattern",
-      relationship_category: category
+      relationship_category: category,
+      input_modality: modality,
+      missing_data_hypotheses: normalizeHypotheses(missingDataHypotheses),
     };
 
     if (userReframe && typeof userReframe === "string" && userReframe.trim()) {

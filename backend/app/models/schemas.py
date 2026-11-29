@@ -135,6 +135,7 @@ class CommTrajectories(BaseModel):
 class CommSpeculateResponse(BaseModel):
     triage: CommTriageScore
     trajectories: CommTrajectories
+    missing_data_hypotheses: List[str] = Field(default_factory=list)
     cached: bool = False
     latency_ms: float
 

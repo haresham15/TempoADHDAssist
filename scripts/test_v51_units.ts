@@ -13,6 +13,8 @@ import { computeLockedUntil, isSealed, formatSealLabel, vaultSecondsLeft, canSea
 import { broadcastText } from "../src/lib/broadcast";
 import { POST as ventPOST } from "../src/app/api/vent/route";
 import { decodedBytes } from "../src/lib/ocr";
+import { normalizeHypotheses } from "../src/lib/missingData";
+import { POST as rsdPOST } from "../src/app/api/rsd-buffer/route";
 import { POST as ocrPOST } from "../src/app/api/v2/comm/extract-screenshot/route";
 
 type Case = { name: string; fn: () => void | Promise<void> };
@@ -250,6 +252,66 @@ test("ocr route: success path (stubbed Gemini) returns text, header key, no text
     globalThis.fetch = realFetch;
     if (savedKey === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = savedKey;
   }
+});
+
+// ---- Task 9: missing-data hypotheses ----
+test("normalizeHypotheses pads a single valid item to 3 and keeps it first", () => {
+  const out = normalizeHypotheses(["only one long enough item"]);
+  assert.equal(out.length, 3);
+  assert.equal(out[0], "only one long enough item");
+  assert.equal(new Set(out).size, 3);
+});
+test("normalizeHypotheses returns defaults for junk input", () => {
+  assert.deepEqual(normalizeHypotheses([1, null, "x"]), DEFAULT_MISSING_DATA_HYPOTHESES);
+  assert.deepEqual(normalizeHypotheses("nope"), DEFAULT_MISSING_DATA_HYPOTHESES);
+});
+test("normalizeHypotheses truncates 4 valid items to the first 3", () => {
+  const four = ["alpha explanation one", "bravo explanation two", "charlie explanation 3", "delta explanation four"];
+  assert.deepEqual(normalizeHypotheses(four), four.slice(0, 3));
+});
+test("normalizeHypotheses drops a 300-char item", () => {
+  const out = normalizeHypotheses(["x".repeat(300), "a valid short hypothesis"]);
+  assert.equal(out[0], "a valid short hypothesis");
+  assert.ok(out.every((h) => h.length <= 220));
+});
+test("normalizeHypotheses dedupes and trims", () => {
+  const out = normalizeHypotheses(["  same hypothesis text ", "same hypothesis text"]);
+  assert.equal(out[0], "same hypothesis text");
+  assert.equal(new Set(out).size, 3);
+});
+
+test("rsd-buffer heuristic path returns 3 hypotheses and inputModality", async () => {
+  const saved = [process.env.DEEPSEEK_API_KEY, process.env.GEMINI_API_KEY_TEMPO, process.env.GEMINI_API_KEY];
+  delete process.env.DEEPSEEK_API_KEY; delete process.env.GEMINI_API_KEY_TEMPO; delete process.env.GEMINI_API_KEY;
+  try {
+    const res = await rsdPOST(new Request("http://x/api/rsd-buffer", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-forwarded-for": "9.9.9.9" },
+      body: JSON.stringify({ message: "ok. we need to talk later.", inputModality: "screenshot" }),
+    }));
+    assert.equal(res.status, 200);
+    const json = await res.json();
+    assert.deepEqual(json.missingDataHypotheses, DEFAULT_MISSING_DATA_HYPOTHESES);
+    assert.equal(json.inputModality, "screenshot");
+    const long = await rsdPOST(new Request("http://x/api/rsd-buffer", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-forwarded-for": "9.9.9.7" },
+      body: JSON.stringify({ message: "ok ".repeat(1300) }),
+    }));
+    assert.equal(long.status, 200);
+  } finally {
+    if (saved[0] !== undefined) process.env.DEEPSEEK_API_KEY = saved[0];
+    if (saved[1] !== undefined) process.env.GEMINI_API_KEY_TEMPO = saved[1];
+    if (saved[2] !== undefined) process.env.GEMINI_API_KEY = saved[2];
+  }
+});
+test("rsd-buffer rejects 4001-char input", async () => {
+  const mk = (n: number) => new Request("http://x/api/rsd-buffer", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-forwarded-for": "9.9.9.8" },
+    body: JSON.stringify({ message: "a".repeat(n) }),
+  });
+  assert.equal((await rsdPOST(mk(4001))).status, 400);
 });
 
 // ---- append new task sections above this line ----

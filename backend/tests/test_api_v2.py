@@ -129,3 +129,31 @@ def test_websocket_voice_stream():
 
         assert "NODE_CREATED" in received_types
         assert "PONG" in received_types
+
+
+def test_speculate_includes_missing_data(monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY_TEMPO", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
+    resp = client.post("/api/v2/comm/speculate", json={
+        "inbound_text": "k. missing-data fallback probe 1",
+        "relationship": "manager",
+    })
+    assert resp.status_code == 200
+    hyps = resp.json()["missing_data_hypotheses"]
+    assert len(hyps) == 3
+    assert all(isinstance(h, str) and 10 <= len(h) <= 220 for h in hyps)
+
+
+def test_speculate_sse_emits_missing_data_before_accept(monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY_TEMPO", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
+    resp = client.get("/api/v2/comm/speculate/stream", params={
+        "inbound_text": "k. missing-data sse probe 2",
+        "relationship": "manager",
+    })
+    assert resp.status_code == 200
+    events = [line[len("event: "):] for line in resp.text.splitlines() if line.startswith("event: ")]
+    assert "missing_data" in events and "trajectory_accept" in events
+    assert events.index("missing_data") < events.index("trajectory_accept")

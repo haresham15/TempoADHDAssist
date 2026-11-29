@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { normalizeHypotheses } from "@/lib/missingData";
 
 export async function POST(req: NextRequest) {
   const t0 = performance.now();
@@ -17,7 +18,10 @@ export async function POST(req: NextRequest) {
       });
       if (fastApiResponse.ok) {
         const data = await fastApiResponse.json();
-        return NextResponse.json(data);
+        return NextResponse.json({
+          ...data,
+          missingDataHypotheses: normalizeHypotheses(data?.missing_data_hypotheses ?? data?.missingDataHypotheses),
+        });
       }
     } catch {
       // Backend not running, proceed to local generation
@@ -52,6 +56,7 @@ export async function POST(req: NextRequest) {
           draft: `Thanks for the message. To make sure I provide exactly what you need, could you clarify the primary deliverable and preferred deadline?`
         }
       },
+      missingDataHypotheses: normalizeHypotheses(undefined),
       cached: false,
       latency_ms: Math.round((performance.now() - t0) * 100) / 100
     };

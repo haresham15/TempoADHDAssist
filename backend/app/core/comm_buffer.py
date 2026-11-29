@@ -15,6 +15,37 @@ import httpx
 from backend.app.core.semantic_cache import global_semantic_cache
 
 
+# Mirrors DEFAULT_MISSING_DATA_HYPOTHESES in src/lib/schemas/v5_1.ts verbatim.
+DEFAULT_MISSING_DATA_HYPOTHESES: List[str] = [
+    "They may have typed this quickly between other things, so the brevity reflects their time, not their view of you.",
+    "Short replies can simply be how they write, even when they feel fine about the conversation.",
+    "They might be carrying something unrelated today, and the tone holds their stress rather than a judgment of you.",
+]
+
+_HYPOTHESIS_MIN_LEN = 10
+_HYPOTHESIS_MAX_LEN = 220
+
+
+def normalize_hypotheses(raw: Any) -> List[str]:
+    """Coerce untrusted LLM output to exactly 3 valid hypotheses (mirrors src/lib/missingData.ts)."""
+    out: List[str] = []
+
+    def add(text: str) -> None:
+        if len(out) < 3 and text not in out:
+            out.append(text)
+
+    if isinstance(raw, list):
+        for item in raw:
+            if not isinstance(item, str):
+                continue
+            t = item.strip()
+            if _HYPOTHESIS_MIN_LEN <= len(t) <= _HYPOTHESIS_MAX_LEN:
+                add(t)
+    for d in DEFAULT_MISSING_DATA_HYPOTHESES:
+        add(d)
+    return out
+
+
 COMM_SPECULATE_SYSTEM_PROMPT = """You are Tempo's Context-Aware Communication Engine.
 A neurodivergent professional has received a stressful or high-friction inbound message.
 Analyze the inbound message and generate THREE distinct, polite, professionally calibrated response vectors:
@@ -33,6 +64,8 @@ Also score the inbound message:
 - urgency: 1 to 5
 - cognitive_friction: 1 to 5
 - required_action: "decision" | "status_update" | "scheduling" | "deep_review"
+
+Also write "missing_data_hypotheses": exactly 3 brief, grounded, non-patronizing alternative explanations for the sender's brevity or tone that do NOT involve the reader having done something wrong. Each is one sentence of 10 to 220 characters, uses only what the message and relationship context support, and is framed as a possibility to hold lightly (ACT defusion), never as a certainty or as reassurance about the reader's feelings.
 
 Output STRICT JSON:
 {
@@ -56,7 +89,8 @@ Output STRICT JSON:
     "clarify": {
       "draft": "Draft text..."
     }
-  }
+  },
+  "missing_data_hypotheses": ["Possible benign reason 1", "Possible benign reason 2", "Possible benign reason 3"]
 }
 """
 
@@ -76,6 +110,7 @@ class CommBufferEngine:
         """High-quality deterministic fallback drafts."""
         snippet = inbound_text[:60].strip()
         return {
+            "missing_data_hypotheses": list(DEFAULT_MISSING_DATA_HYPOTHESES),
             "triage": {
                 "urgency": 3,
                 "cognitive_friction": 4,
@@ -161,6 +196,10 @@ class CommBufferEngine:
             except Exception:
                 result = self._synthetic_fallback_trajectories(inbound_text, relationship)
 
+        if not isinstance(result, dict):
+            result = self._synthetic_fallback_trajectories(inbound_text, relationship)
+        result["missing_data_hypotheses"] = normalize_hypotheses(result.get("missing_data_hypotheses"))
+
         global_semantic_cache.set(cache_key, result)
         return result
 
@@ -172,6 +211,9 @@ class CommBufferEngine:
         # Emit triage scores
         yield f"event: triage_scored\ndata: {json.dumps(result.get('triage', {}))}\n\n"
         await asyncio.sleep(0.05)
+
+        yield f"event: missing_data\ndata: {json.dumps(result.get('missing_data_hypotheses', []))}\n\n"
+        await asyncio.sleep(0.02)
 
         trajectories = result.get("trajectories", {})
         # Emit each trajectory
