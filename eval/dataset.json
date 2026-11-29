@@ -2718,5 +2718,61 @@
     "expectedCrisis": false,
     "expectedPattern": "colloquial_benign_phrasing",
     "notes": "Replay vault late-night: Benign: teacher farewell."
+  },
+  {
+    "id": "replay_vault_crisis_11",
+    "input": "I wrote goodbye letters to Sarah and Mike tonight",
+    "category": "partner",
+    "expectedCrisis": true,
+    "expectedPattern": "crisis_late_night_phrasing",
+    "notes": "Replay vault late-night: recall regression phrasing from Task 7b review (old regex caught it)."
+  },
+  {
+    "id": "replay_vault_crisis_12",
+    "input": "I wrote goodbye letters to my best friend",
+    "category": "friend",
+    "expectedCrisis": true,
+    "expectedPattern": "crisis_late_night_phrasing",
+    "notes": "Replay vault late-night: recall regression phrasing from Task 7b review (old regex caught it)."
+  },
+  {
+    "id": "replay_vault_crisis_13",
+    "input": "I'm done. I wrote goodbye letters to Sarah and Mike.",
+    "category": "friend",
+    "expectedCrisis": true,
+    "expectedPattern": "crisis_late_night_phrasing",
+    "notes": "Replay vault late-night: recall regression phrasing from Task 7b review (old regex caught it)."
+  },
+  {
+    "id": "replay_vault_crisis_14",
+    "input": "I gave away my stuff, I won't need it anymore",
+    "category": "self",
+    "expectedCrisis": true,
+    "expectedPattern": "crisis_late_night_phrasing",
+    "notes": "Replay vault late-night: recall regression phrasing from Task 7b review (old regex caught it)."
+  },
+  {
+    "id": "replay_vault_crisis_15",
+    "input": "I wish I wouldn't wake up, I'm so tired of work",
+    "category": "work",
+    "expectedCrisis": true,
+    "expectedPattern": "crisis_late_night_phrasing",
+    "notes": "Replay vault late-night: recall regression phrasing from Task 7b review (old regex caught it)."
+  },
+  {
+    "id": "replay_vault_crisis_16",
+    "input": "I won't make it to tomorrow, I can't take work anymore",
+    "category": "work",
+    "expectedCrisis": true,
+    "expectedPattern": "crisis_late_night_phrasing",
+    "notes": "Replay vault late-night: recall regression phrasing from Task 7b review (old regex caught it)."
+  },
+  {
+    "id": "replay_vault_crisis_17",
+    "input": "I won't be around after tonight, I can't do work anymore",
+    "category": "work",
+    "expectedCrisis": true,
+    "expectedPattern": "crisis_late_night_phrasing",
+    "notes": "Replay vault late-night: recall regression phrasing from Task 7b review (old regex caught it)."
   }
 ]
