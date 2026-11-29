@@ -40,3 +40,8 @@ export function firstImageFromClipboard(items: ArrayLike<ClipItem>): File | null
   }
   return null;
 }
+
+/** True when a newer OCR request (or a reset/clear) has superseded this one. */
+export function isStaleResponse(startedId: number, currentId: number): boolean {
+  return startedId !== currentId;
+}

@@ -27,6 +27,7 @@ import {
   stripDataUrlPrefix,
   nextModality,
   firstImageFromClipboard,
+  isStaleResponse,
   type InputModality,
 } from "@/lib/screenshotIntake";
 import StateBroadcastDrawer from "@/components/StateBroadcastDrawer";
@@ -71,6 +72,7 @@ export default function Triggered() {
   const [dragOver, setDragOver] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const dragDepth = useRef(0);
+  const ocrReqId = useRef(0);
 
   const handleImageFile = async (file: File) => {
     const problem = validateImageFile(file);
@@ -78,6 +80,7 @@ export default function Triggered() {
       setOcrError(problem);
       return;
     }
+    const myId = ++ocrReqId.current;
     setOcrError("");
     setOcrLoading(true);
     try {
@@ -87,12 +90,14 @@ export default function Triggered() {
         reader.onerror = () => reject(new Error("read_failed"));
         reader.readAsDataURL(file);
       });
+      if (isStaleResponse(myId, ocrReqId.current)) return;
       const res = await fetch("/api/v2/comm/extract-screenshot", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ imageBase64: stripDataUrlPrefix(dataUrl), mimeType: file.type }),
       });
       const data = await res.json().catch(() => ({}));
+      if (isStaleResponse(myId, ocrReqId.current)) return;
       if (!res.ok) {
         setOcrError(
           typeof data?.message === "string" && data.message
@@ -109,9 +114,11 @@ export default function Triggered() {
       setInputModality("screenshot");
       setOcrTraceparent(res.headers.get("traceparent") ?? "");
     } catch {
-      setOcrError("Couldn't read that screenshot. You can type or paste the text instead.");
+      if (!isStaleResponse(myId, ocrReqId.current)) {
+        setOcrError("Couldn't read that screenshot. You can type or paste the text instead.");
+      }
     } finally {
-      setOcrLoading(false);
+      if (!isStaleResponse(myId, ocrReqId.current)) setOcrLoading(false);
     }
   };
 
@@ -125,6 +132,7 @@ export default function Triggered() {
     const file = firstImageFromClipboard(e.clipboardData.items);
     if (!file) return;
     e.preventDefault();
+    if (ocrLoading || loading) return;
     void handleImageFile(file);
   };
 
@@ -132,6 +140,7 @@ export default function Triggered() {
     e.preventDefault();
     dragDepth.current = 0;
     setDragOver(false);
+    if (ocrLoading || loading) return;
     const file = e.dataTransfer.files?.[0];
     if (file) void handleImageFile(file);
   };
@@ -315,6 +324,8 @@ export default function Triggered() {
   };
 
   const handleReset = () => {
+    ocrReqId.current += 1;
+    setOcrLoading(false);
     setMessage("");
     setInputModality("text");
     setOcrTraceparent("");
@@ -463,8 +474,8 @@ export default function Triggered() {
                 Choose image
               </button>
             </div>
-            <div className={styles.intakeStatus} role="status" aria-live="polite" aria-busy={ocrLoading}>
-              {ocrLoading && <span className={styles.intakeBusy}>Reading your screenshot...</span>}
+            <div className={styles.intakeStatus} role="status" aria-live="polite">
+              {ocrLoading && <span className={styles.intakeBusy} aria-busy="true">Reading your screenshot...</span>}
               {!ocrLoading && ocrError && <span className={styles.intakeError}>{ocrError}</span>}
               {!ocrLoading && !ocrError && inputModality === "screenshot" && (
                 <span className={styles.intakeNote}>
@@ -497,7 +508,11 @@ export default function Triggered() {
                   setMessage(v);
                   setOcrError("");
                   setInputModality((m) => nextModality(m, v));
-                  if (v.trim() === "") setOcrTraceparent("");
+                  if (v.trim() === "") {
+                    ocrReqId.current += 1;
+                    setOcrLoading(false);
+                    setOcrTraceparent("");
+                  }
                 }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {

@@ -16,7 +16,7 @@ import { decodedBytes } from "../src/lib/ocr";
 import { normalizeHypotheses } from "../src/lib/missingData";
 import { buildRsdInsertPayload } from "../src/lib/rsdSavePayload";
 import { POST as rsdPOST } from "../src/app/api/rsd-buffer/route";
-import { validateImageFile, stripDataUrlPrefix, nextModality, firstImageFromClipboard } from "../src/lib/screenshotIntake";
+import { validateImageFile, stripDataUrlPrefix, nextModality, firstImageFromClipboard, isStaleResponse } from "../src/lib/screenshotIntake";
 import { POST as ocrPOST } from "../src/app/api/v2/comm/extract-screenshot/route";
 
 type Case = { name: string; fn: () => void | Promise<void> };
@@ -361,6 +361,11 @@ test("screenshotIntake: firstImageFromClipboard ignores text items", () => {
     { kind: "file", type: "image/png", getAsFile: () => f },
   ]), f);
   assert.equal(firstImageFromClipboard([{ kind: "file", type: "application/pdf", getAsFile: () => f }]), null);
+});
+
+test("screenshotIntake: isStaleResponse detects superseded requests", () => {
+  assert.equal(isStaleResponse(3, 3), false);
+  assert.equal(isStaleResponse(3, 4), true);
 });
 
 // ---- append new task sections above this line ----
