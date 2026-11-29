@@ -10,11 +10,13 @@ import styles from "./DopamineMenuSheet.module.css";
 interface DopamineMenuSheetProps {
   selectedAppetizer?: string;
   onSelectAppetizer: (a: string) => void;
+  /** Called when the selected appetizer is removed from the menu. */
+  onClearSelection?: () => void;
   /** Shown as a hint on the matching sound. Never starts audio. */
   recommendedSide?: SideMode;
 }
 
-export default function DopamineMenuSheet({ selectedAppetizer, onSelectAppetizer, recommendedSide }: DopamineMenuSheetProps) {
+export default function DopamineMenuSheet({ selectedAppetizer, onSelectAppetizer, onClearSelection, recommendedSide }: DopamineMenuSheetProps) {
   const { dopamineMenu, saveDopamineMenu } = useUserPrefs();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
@@ -40,14 +42,16 @@ export default function DopamineMenuSheet({ selectedAppetizer, onSelectAppetizer
   const add = async () => {
     const text = draft.trim();
     if (!text) return;
-    if (dopamineMenu.appetizers.includes(text)) {
+    if (dopamineMenu.appetizers.some((x) => x.toLowerCase() === text.toLowerCase())) {
       setError("That one is already on the menu.");
       return;
     }
     if (await commit([...dopamineMenu.appetizers, text])) setDraft("");
   };
 
-  const remove = (a: string) => commit(dopamineMenu.appetizers.filter((x) => x !== a));
+  const remove = async (a: string) => {
+    if (await commit(dopamineMenu.appetizers.filter((x) => x !== a)) && a === selectedAppetizer) onClearSelection?.();
+  };
 
   return (
     <section className={styles.sheet} aria-label="Dopamine menu">

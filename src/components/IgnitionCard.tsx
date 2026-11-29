@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import DopamineMenuSheet from "@/components/DopamineMenuSheet";
 import { getAuditoryAnchor } from "@/lib/audioAnchor";
-import { secondsLeft } from "@/lib/countdown";
+import { secondsLeft, ignitionPhase } from "@/lib/countdown";
 import type { SideMode } from "@/lib/schemas/v5_1";
 import styles from "./IgnitionCard.module.css";
 
@@ -26,33 +26,46 @@ function clock(s: number): string {
 export default function IgnitionCard({ action, permissionToStop, recommendedSide, onKeepGoing, onStop }: IgnitionCardProps) {
   const [tick, setTick] = useState<{ start: number; now: number } | null>(null);
   const [appetizer, setAppetizer] = useState<string | undefined>();
+  const [stopped, setStopped] = useState(false);
   const keepRef = useRef<HTMLButtonElement>(null);
 
+  const left = tick ? secondsLeft(tick.start, tick.now, IGNITION_SECONDS) : IGNITION_SECONDS;
+  const phase = ignitionPhase(left, stopped);
+  const done = phase === "done";
+
   useEffect(() => {
+    if (stopped) return;
     const start = Date.now();
     const id = window.setInterval(() => {
-      setTick((t) => ({ start: t?.start ?? start, now: Date.now() }));
+      const now = Date.now();
+      setTick((t) => ({ start: t?.start ?? start, now }));
+      if (secondsLeft(start, now, IGNITION_SECONDS) === 0) window.clearInterval(id);
     }, 250);
     return () => window.clearInterval(id);
-  }, []);
-
-  const left = tick ? secondsLeft(tick.start, tick.now, IGNITION_SECONDS) : IGNITION_SECONDS;
-  const done = left === 0;
+  }, [stopped]);
 
   useEffect(() => {
     if (!done) return;
     getAuditoryAnchor().playChime();
-    keepRef.current?.focus();
+    const active = document.activeElement;
+    const typing = active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement;
+    if (!typing) keepRef.current?.focus();
   }, [done]);
 
-  // A tap or key press in the card is the gesture that lets the chime sound later.
+  // Pointer up / click / key press is a real activation gesture; pointerdown is not on touch.
   const prime = () => getAuditoryAnchor().prime();
+
+  const handleStop = () => {
+    setStopped(true);
+    onStop();
+  };
 
   return (
     <section
       className={`${styles.card} ${done ? styles.done : ""}`}
       aria-label="90 second start"
-      onPointerDownCapture={prime}
+      onPointerUpCapture={prime}
+      onClickCapture={prime}
       onKeyDownCapture={prime}
     >
       <h2 className={styles.action}>{action}</h2>
@@ -85,12 +98,12 @@ export default function IgnitionCard({ action, permissionToStop, recommendedSide
             Keep going
           </button>
         )}
-        <button type="button" className={styles.stop} onClick={onStop}>
+        <button type="button" className={styles.stop} onClick={handleStop}>
           Stop guilt-free
         </button>
       </div>
 
-      <DopamineMenuSheet selectedAppetizer={appetizer} onSelectAppetizer={setAppetizer} recommendedSide={recommendedSide} />
+      <DopamineMenuSheet selectedAppetizer={appetizer} onSelectAppetizer={setAppetizer} onClearSelection={() => setAppetizer(undefined)} recommendedSide={recommendedSide} />
     </section>
   );
 }

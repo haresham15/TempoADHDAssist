@@ -39,6 +39,10 @@ class AuditoryAnchorEngine {
       gain.gain.exponentialRampToValueAtTime(0.001, t + 0.6);
       osc.connect(gain);
       gain.connect(ctx.destination);
+      osc.onended = () => {
+        osc.disconnect();
+        gain.disconnect();
+      };
       osc.start(t);
       osc.stop(t + 0.62);
     } catch {

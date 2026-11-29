@@ -10,7 +10,7 @@ import {
 } from "../src/lib/schemas/v5_1";
 import { getBreathPhase } from "../src/lib/breathCadence";
 import { computeLockedUntil, isSealed, formatSealLabel, vaultSecondsLeft, canSealVault, vaultResponseAction } from "../src/lib/replayVault";
-import { secondsLeft } from "../src/lib/countdown";
+import { secondsLeft, ignitionPhase } from "../src/lib/countdown";
 import { broadcastText } from "../src/lib/broadcast";
 import { POST as ventPOST } from "../src/app/api/vent/route";
 import { decodedBytes } from "../src/lib/ocr";
@@ -496,6 +496,13 @@ test("secondsLeft: floors elapsed, clamps clock skew, matches vaultSecondsLeft",
   assert.equal(secondsLeft(0, 1999, 90), 89);
   assert.equal(secondsLeft(5000, 1000, 90), 90);
   assert.equal(vaultSecondsLeft(0, 30000), secondsLeft(0, 30000, 600));
+});
+
+test("ignitionPhase: running, done at 0, stop wins over done", () => {
+  assert.equal(ignitionPhase(30, false), "running");
+  assert.equal(ignitionPhase(0, false), "done");
+  assert.equal(ignitionPhase(0, true), "stopped");
+  assert.equal(ignitionPhase(30, true), "stopped");
 });
 
 // ---- append new task sections above this line ----
