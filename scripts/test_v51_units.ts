@@ -14,6 +14,7 @@ import { broadcastText } from "../src/lib/broadcast";
 import { POST as ventPOST } from "../src/app/api/vent/route";
 import { decodedBytes } from "../src/lib/ocr";
 import { normalizeHypotheses } from "../src/lib/missingData";
+import { buildRsdInsertPayload } from "../src/lib/rsdSavePayload";
 import { POST as rsdPOST } from "../src/app/api/rsd-buffer/route";
 import { POST as ocrPOST } from "../src/app/api/v2/comm/extract-screenshot/route";
 
@@ -312,6 +313,22 @@ test("rsd-buffer rejects 4001-char input", async () => {
     body: JSON.stringify({ message: "a".repeat(n) }),
   });
   assert.equal((await rsdPOST(mk(4001))).status, 400);
+});
+
+test("rsd save payload uses top-level columns, not distortions", () => {
+  const p = buildRsdInsertPayload({
+    originalMessage: "k.", translation: "tr", category: "manager", userId: "u1",
+    emotion: "e", pattern: "p", userReframe: "r",
+    inputModality: "screenshot", missingDataHypotheses: ["only one long enough item"],
+  });
+  assert.equal(p.input_modality, "screenshot");
+  const hy = p.missing_data_hypotheses as string[];
+  assert.equal(hy.length, 3);
+  assert.equal(hy[0], "only one long enough item");
+  assert.ok(!("input_modality" in (p.distortions as object)));
+  assert.ok(!("missing_data_hypotheses" in (p.distortions as object)));
+  assert.equal(buildRsdInsertPayload({ originalMessage: "k", translation: "t", category: "general", userId: null, inputModality: "bogus" }).input_modality, "text");
+  assert.deepEqual(buildRsdInsertPayload({ originalMessage: "k", translation: "t", category: "general", userId: null }).missing_data_hypotheses, DEFAULT_MISSING_DATA_HYPOTHESES);
 });
 
 // ---- append new task sections above this line ----
