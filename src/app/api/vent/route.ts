@@ -113,6 +113,7 @@ Provide a short, validating, empathetic response (max 2 sentences). Do NOT give 
             {
               method: "POST",
               headers: { "Content-Type": "application/json" },
+              signal: AbortSignal.timeout(4000),
               body: JSON.stringify({
                 contents: [{ parts: [{ text: prompt }] }],
               }),
@@ -164,6 +165,7 @@ Output MUST be valid JSON matching this schema:
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },
+            signal: AbortSignal.timeout(4000),
             body: JSON.stringify({
               contents: [
                 {

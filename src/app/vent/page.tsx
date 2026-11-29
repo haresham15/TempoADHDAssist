@@ -70,16 +70,32 @@ export default function Vent() {
 
   const vaultTicking = vaultMode && !vaultClosing && !sealedUntil;
 
+  const closeAfterProcessRef = useRef(false);
+  const vaultNoticeRef = useRef<HTMLParagraphElement>(null);
+
+  useEffect(() => {
+    if (!vaultNotice) return;
+    const el = vaultNoticeRef.current;
+    if (!el) return;
+    el.scrollIntoView({ block: "center" });
+    el.focus({ preventScroll: true });
+  }, [vaultNotice]);
+
   const beginClose = useCallback(() => {
-    vaultSessionIdRef.current += 1;
     if (mediaRecorderRef.current && mediaRecorderRef.current.state === "recording") {
+      // Do not close mid-recording: stop it, let its response append to the vault,
+      // then close once processing finishes (see the effect below).
       mediaRecorderRef.current.stop();
       if (timerRef.current) {
         clearInterval(timerRef.current);
         timerRef.current = null;
       }
       setIsRecording(false);
+      setIsProcessing(true);
+      closeAfterProcessRef.current = true;
+      return;
     }
+    vaultSessionIdRef.current += 1;
     if (canSealVault(vaultTranscriptsRef.current)) {
       setVaultClosing(true);
     } else {
@@ -96,13 +112,19 @@ export default function Vent() {
     const id = setInterval(() => {
       const left = vaultSecondsLeft(vaultStart, Date.now());
       setVaultLeft(left);
-      if (left === 0) {
+      if (left === 0 && !isProcessing) {
         setAnnounce("Vault time is up");
         beginClose();
       }
     }, 1000);
     return () => clearInterval(id);
-  }, [vaultTicking, vaultStart, beginClose]);
+  }, [vaultTicking, vaultStart, beginClose, isProcessing]);
+
+  useEffect(() => {
+    if (!closeAfterProcessRef.current || isProcessing || isRecording) return;
+    closeAfterProcessRef.current = false;
+    if (!isCrisis) beginClose();
+  }, [isProcessing, isRecording, isCrisis, beginClose]);
 
   const resetVaultState = () => {
     vaultSessionIdRef.current += 1;
@@ -144,7 +166,7 @@ export default function Vent() {
     if (!wentWell.trim() || saving) return;
     setSaving(true);
     setError("");
-    const transcriptAll = vaultTranscriptsRef.current.join("\n\n");
+    const transcriptAll = vaultTranscriptsRef.current.join("\n\n").slice(-12000);
     const lastReply = vaultReplyRef.current;
     let lockedUntil: string | null = null;
     try {
@@ -338,9 +360,10 @@ export default function Vent() {
             return;
           }
 
+          const action = vaultResponseAction(startedInVault, startedSession, vaultSessionIdRef.current);
+          if (action === "discard") return;
           setTranscript(data.transcript || "");
           setReply(data.reply || "");
-          const action = vaultResponseAction(startedInVault, startedSession, vaultSessionIdRef.current);
           if (action === "append") {
             recordVaultVent(data.transcript || "", data.reply || "");
           } else if (action === "open_vent" && data.transcript) {
@@ -393,9 +416,10 @@ export default function Vent() {
         return;
       }
 
+      const action = vaultResponseAction(startedInVault, startedSession, vaultSessionIdRef.current);
+      if (action === "discard") return;
       setTranscript(writtenText.trim());
       setReply(data.reply || "");
-      const action = vaultResponseAction(startedInVault, startedSession, vaultSessionIdRef.current);
       if (action === "append") {
         recordVaultVent(writtenText.trim(), data.reply || "");
       } else if (action === "open_vent") {
@@ -517,7 +541,7 @@ export default function Vent() {
               {formatTimer(vaultLeft)} left
             </span>
           )}
-          {vaultNotice && <p className={styles.vaultNotice}>{vaultNotice}</p>}
+          {vaultNotice && <p ref={vaultNoticeRef} className={styles.vaultNotice} role="status" aria-live="polite" tabIndex={-1}>{vaultNotice}</p>}
         </div>
       )}
       <div className={styles.srOnly} role="status" aria-live="polite">
@@ -575,6 +599,7 @@ export default function Vent() {
               <span>What went well or stayed intact?</span>
               <input
                 type="text"
+                maxLength={500}
                 className={styles.vaultInput}
                 value={wentWell}
                 onChange={(e) => setWentWell(e.target.value)}
@@ -585,6 +610,7 @@ export default function Vent() {
               <span>One small thing to try next time (optional)?</span>
               <input
                 type="text"
+                maxLength={500}
                 className={styles.vaultInput}
                 value={nextTime}
                 onChange={(e) => setNextTime(e.target.value)}

@@ -276,7 +276,7 @@ export default function Overwhelmed() {
         </span>
       </div>
 
-      {ignition ? (
+      {ignition && !isCrisis ? (
         <IgnitionCard
           action={ignition.action}
           permissionToStop={ignition.permissionToStop}
@@ -290,7 +290,7 @@ export default function Overwhelmed() {
       ) : null}
 
       {/* 1. Crisis View */}
-      {ignition ? null : isCrisis ? (
+      {isCrisis ? (
         <section className={styles.crisisSection} aria-live="assertive">
           <div className={styles.crisisCard}>
             <h2 className={styles.crisisTitle}>A pause for something heavier</h2>
@@ -316,7 +316,7 @@ export default function Overwhelmed() {
             </div>
           </div>
         </section>
-      ) : spatialImage && spatialItems.length > 0 ? (
+      ) : ignition ? null : spatialImage && spatialItems.length > 0 ? (
         /* V4 Spatial Spotlight View */
         <section className={styles.stepsContainer}>
           <div className={styles.anchorsRow}>
@@ -382,15 +382,15 @@ export default function Overwhelmed() {
               <button 
                 type="submit" 
                 className={styles.submitBtn}
-                disabled={loading || !task.trim()}
+                disabled={loading || ignitionBusy || !task.trim()}
               >
                 {loading ? "Breaking into micro-steps..." : "Break Down into Micro-Steps"}
               </button>
               <button
                 type="button"
                 className={styles.ignitionLink}
-                onClick={() => startIgnition(task)}
-                disabled={loading || ignitionBusy || !task.trim()}
+                onClick={() => startIgnition(task.trim() || "the thing I'm avoiding")}
+                disabled={loading || ignitionBusy}
               >
                 {ignitionBusy ? "Finding a first move..." : "Still frozen? Give me 90 seconds."}
               </button>

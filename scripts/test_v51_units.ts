@@ -577,6 +577,70 @@ test("C3 vault: oversized field with crisis text returns isCrisis, not 400", asy
   assert.equal((await res2.json()).isCrisis, true);
 });
 
+
+// ---- Final review I3-I5: fetch timeouts and OCR thinking budget ----
+import { checkSharedRateLimit } from "../src/lib/sharedRateLimit";
+async function withFetchStub<T>(
+  impl: (url: string, init: RequestInit) => Promise<Response>,
+  fn: (calls: { url: string; init: RequestInit }[]) => Promise<T>
+): Promise<T> {
+  const real = globalThis.fetch;
+  const calls: { url: string; init: RequestInit }[] = [];
+  globalThis.fetch = (async (u: RequestInfo | URL, init?: RequestInit) => {
+    calls.push({ url: String(u), init: init ?? {} });
+    return impl(String(u), init ?? {});
+  }) as typeof fetch;
+  try { return await fn(calls); } finally { globalThis.fetch = real; }
+}
+test("I5 vent text: Gemini fetch carries an abort signal and a timeout falls back (no 500)", async () => {
+  process.env.GEMINI_API_KEY_TEMPO = "k";
+  try {
+    await withFetchStub(async () => { throw new DOMException("timed out", "TimeoutError"); }, async (calls) => {
+      const res = await ventPOST(new Request("http://localhost:3000/api/vent", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-forwarded-for": "10.6.6.1" },
+        body: JSON.stringify({ text: "long day, tired" }),
+      }));
+      assert.equal(res.status, 200);
+      assert.ok((await res.json()).reply);
+      assert.ok(calls.length >= 1 && calls.every((c) => c.init.signal), "every Gemini fetch needs a signal");
+    });
+  } finally { delete process.env.GEMINI_API_KEY_TEMPO; }
+});
+test("I4 upstash rate limit: fetches carry a signal and an abort fails open", async () => {
+  process.env.UPSTASH_REDIS_REST_URL = "https://u.example";
+  process.env.UPSTASH_REDIS_REST_TOKEN = "t";
+  try {
+    await withFetchStub(async () => { throw new DOMException("timed out", "TimeoutError"); }, async (calls) => {
+      const r = await checkSharedRateLimit("i4-probe");
+      assert.equal(r.allowed, true);
+      assert.ok(calls.length >= 1 && calls.every((c) => c.init.signal));
+    });
+    await withFetchStub(async (url) => url.includes("/pipeline")
+      ? new Response(JSON.stringify([{ result: 1 }, { result: -1 }]))
+      : new Response("{}"), async (calls) => {
+      await checkSharedRateLimit("i4-probe-2");
+      assert.equal(calls.length, 2);
+      assert.ok(calls.every((c) => c.init.signal));
+    });
+  } finally {
+    delete process.env.UPSTASH_REDIS_REST_URL;
+    delete process.env.UPSTASH_REDIS_REST_TOKEN;
+  }
+});
+test("I3 ocr: Gemini request disables thinking", async () => {
+  process.env.GEMINI_API_KEY_TEMPO = "k";
+  try {
+    await withFetchStub(async () => new Response("{}", { status: 500 }), async (calls) => {
+      await ocrPOST(ocrReq({ imageBase64: PNG_1X1, mimeType: "image/png" }, "10.8.9.9"));
+      const gem = calls.find((c) => c.url.includes("generativelanguage"));
+      assert.ok(gem, "gemini was called");
+      const body = JSON.parse(String(gem!.init.body));
+      assert.deepEqual(body.generationConfig.thinkingConfig, { thinkingBudget: 0 });
+    });
+  } finally { delete process.env.GEMINI_API_KEY_TEMPO; }
+});
+
 // ---- append new task sections above this line ----
 
 async function main() {

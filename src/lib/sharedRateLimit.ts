@@ -75,6 +75,7 @@ class UpstashRedisStore implements SharedRateLimitStore {
     // Pipeline INCR + PEXPIRE
     const res = await fetch(`${this.url}/pipeline`, {
       method: "POST",
+      signal: AbortSignal.timeout(300),
       headers: {
         Authorization: `Bearer ${this.token}`,
         "Content-Type": "application/json",
@@ -96,6 +97,7 @@ class UpstashRedisStore implements SharedRateLimitStore {
     // If key has no expiration set yet (new key), set PEXPIRE
     if (ttlMs === -1 || ttlMs === -2) {
       await fetch(`${this.url}/pexpire/${encodeURIComponent(key)}/${windowMs}`, {
+        signal: AbortSignal.timeout(300),
         headers: { Authorization: `Bearer ${this.token}` },
       });
       ttlMs = windowMs;

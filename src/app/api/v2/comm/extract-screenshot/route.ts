@@ -83,6 +83,7 @@ export async function POST(req: Request) {
               temperature: 0,
               responseMimeType: "application/json",
               responseJsonSchema: OCR_RESPONSE_JSON_SCHEMA,
+              thinkingConfig: { thinkingBudget: 0 },
             },
           }),
         });
