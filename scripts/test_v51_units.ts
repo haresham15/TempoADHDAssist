@@ -16,6 +16,7 @@ import { decodedBytes } from "../src/lib/ocr";
 import { normalizeHypotheses } from "../src/lib/missingData";
 import { buildRsdInsertPayload } from "../src/lib/rsdSavePayload";
 import { POST as rsdPOST } from "../src/app/api/rsd-buffer/route";
+import { validateImageFile, stripDataUrlPrefix, nextModality, firstImageFromClipboard } from "../src/lib/screenshotIntake";
 import { POST as ocrPOST } from "../src/app/api/v2/comm/extract-screenshot/route";
 
 type Case = { name: string; fn: () => void | Promise<void> };
@@ -329,6 +330,37 @@ test("rsd save payload uses top-level columns, not distortions", () => {
   assert.ok(!("missing_data_hypotheses" in (p.distortions as object)));
   assert.equal(buildRsdInsertPayload({ originalMessage: "k", translation: "t", category: "general", userId: null, inputModality: "bogus" }).input_modality, "text");
   assert.deepEqual(buildRsdInsertPayload({ originalMessage: "k", translation: "t", category: "general", userId: null }).missing_data_hypotheses, DEFAULT_MISSING_DATA_HYPOTHESES);
+});
+
+test("screenshotIntake: validateImageFile enforces mime and 5MB", () => {
+  assert.equal(validateImageFile({ type: "image/png", size: 1000 }), null);
+  assert.equal(validateImageFile({ type: "image/webp", size: 5 * 1024 * 1024 }), null);
+  assert.ok(validateImageFile({ type: "image/gif", size: 10 }));
+  assert.ok(validateImageFile({ type: "application/pdf", size: 10 }));
+  assert.ok(validateImageFile({ type: "image/png", size: 5 * 1024 * 1024 + 1 }));
+  assert.ok(validateImageFile({ type: "image/png", size: 0 }));
+});
+
+test("screenshotIntake: stripDataUrlPrefix returns bare base64", () => {
+  assert.equal(stripDataUrlPrefix("data:image/png;base64,QUJD"), "QUJD");
+  assert.equal(stripDataUrlPrefix("QUJD"), "QUJD");
+});
+
+test("screenshotIntake: modality resets only when textarea cleared", () => {
+  assert.equal(nextModality("screenshot", "some text"), "screenshot");
+  assert.equal(nextModality("screenshot", " \t "), "text");
+  assert.equal(nextModality("screenshot", ""), "text");
+  assert.equal(nextModality("text", "abc"), "text");
+});
+
+test("screenshotIntake: firstImageFromClipboard ignores text items", () => {
+  const f = { name: "a" } as unknown as File;
+  assert.equal(firstImageFromClipboard([{ kind: "string", type: "text/plain", getAsFile: () => null }]), null);
+  assert.equal(firstImageFromClipboard([
+    { kind: "string", type: "text/plain", getAsFile: () => null },
+    { kind: "file", type: "image/png", getAsFile: () => f },
+  ]), f);
+  assert.equal(firstImageFromClipboard([{ kind: "file", type: "application/pdf", getAsFile: () => f }]), null);
 });
 
 // ---- append new task sections above this line ----

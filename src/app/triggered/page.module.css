@@ -1125,3 +1125,106 @@
   font-size: 0.85rem;
   cursor: pointer;
 }
+
+
+.dropZone {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem 0.85rem;
+  padding: 0.85rem 1rem;
+  border: 1.5px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  transition: border-color 0.18s var(--easing), background-color 0.18s var(--easing);
+}
+
+.dropZoneActive {
+  border-style: solid;
+  border-color: var(--module-lavender);
+  background: var(--bg-elevated);
+}
+
+.fileInput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.dropIcon {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.dropText {
+  flex: 1 1 12rem;
+  min-width: 0;
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--text-secondary);
+}
+
+.dropBtn {
+  flex: none;
+  padding: 0.35rem 0.85rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-full);
+  background: var(--bg-base);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.18s var(--easing), border-color 0.18s var(--easing);
+}
+
+.dropBtn:hover:not(:disabled) {
+  background: var(--bg-elevated);
+  border-color: var(--text-muted);
+}
+
+.dropBtn:focus-visible {
+  outline: 2px solid var(--secondary-blue);
+  outline-offset: 2px;
+}
+
+.dropBtn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.intakeStatus {
+  min-height: 1.25rem;
+  margin: 0.4rem 0 0.6rem;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.intakeBusy,
+.intakeNote {
+  color: var(--text-secondary);
+}
+
+.intakeError {
+  color: var(--text-primary);
+  padding-left: 0.6rem;
+  border-left: 3px solid var(--module-blush);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dropZone,
+  .dropBtn {
+    transition: none;
+  }
+}
+
+:global([data-motion="reduced"]) .dropZone,
+:global([data-motion="reduced"]) .dropBtn {
+  transition: none;
+}

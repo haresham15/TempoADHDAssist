@@ -15,11 +15,20 @@ import {
   Heart,
   Edit3,
   Compass,
-  Radio
+  Radio,
+  ImageUp
 } from "lucide-react";
 import { useTempo } from "@/lib/TempoContext";
 import { saveLocalPrediction, PredictedOutcome } from "@/lib/predictions";
 import type { SimilarReflection } from "@/lib/embeddings";
+import MissingDataCard from "@/components/MissingDataCard";
+import {
+  validateImageFile,
+  stripDataUrlPrefix,
+  nextModality,
+  firstImageFromClipboard,
+  type InputModality,
+} from "@/lib/screenshotIntake";
 import StateBroadcastDrawer from "@/components/StateBroadcastDrawer";
 import styles from "./page.module.css";
 
@@ -30,6 +39,7 @@ interface RsdResult {
   translation: string;
   relationshipAnchor?: string;
   userReframe?: string;
+  missingDataHypotheses?: string[];
 }
 
 const MAX_CHARS = 3000;
@@ -54,6 +64,77 @@ export default function Triggered() {
   const [predictionLogged, setPredictionLogged] = useState(false);
   const [similarReflections, setSimilarReflections] = useState<SimilarReflection[]>([]);
   const [similarLoading, setSimilarLoading] = useState(false);
+  const [inputModality, setInputModality] = useState<InputModality>("text");
+  const [ocrTraceparent, setOcrTraceparent] = useState("");
+  const [ocrLoading, setOcrLoading] = useState(false);
+  const [ocrError, setOcrError] = useState("");
+  const [dragOver, setDragOver] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const dragDepth = useRef(0);
+
+  const handleImageFile = async (file: File) => {
+    const problem = validateImageFile(file);
+    if (problem) {
+      setOcrError(problem);
+      return;
+    }
+    setOcrError("");
+    setOcrLoading(true);
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(new Error("read_failed"));
+        reader.readAsDataURL(file);
+      });
+      const res = await fetch("/api/v2/comm/extract-screenshot", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ imageBase64: stripDataUrlPrefix(dataUrl), mimeType: file.type }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setOcrError(
+          typeof data?.message === "string" && data.message
+            ? data.message
+            : "Couldn't read that screenshot. You can type or paste the text instead."
+        );
+        return;
+      }
+      if (typeof data.extractedText !== "string" || !data.extractedText.trim()) {
+        setOcrError("No text found in that screenshot. You can type or paste it instead.");
+        return;
+      }
+      setMessage(data.extractedText.slice(0, MAX_CHARS));
+      setInputModality("screenshot");
+      setOcrTraceparent(res.headers.get("traceparent") ?? "");
+    } catch {
+      setOcrError("Couldn't read that screenshot. You can type or paste the text instead.");
+    } finally {
+      setOcrLoading(false);
+    }
+  };
+
+  const handleFilePicked = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (file) void handleImageFile(file);
+  };
+
+  const handleFormPaste = (e: React.ClipboardEvent<HTMLFormElement>) => {
+    const file = firstImageFromClipboard(e.clipboardData.items);
+    if (!file) return;
+    e.preventDefault();
+    void handleImageFile(file);
+  };
+
+  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    dragDepth.current = 0;
+    setDragOver(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) void handleImageFile(file);
+  };
 
   const fetchSimilarReflections = async (query: string) => {
     setSimilarLoading(true);
@@ -103,10 +184,14 @@ export default function Triggered() {
     try {
       const response = await fetch("/api/rsd-buffer", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(inputModality === "screenshot" && ocrTraceparent ? { traceparent: ocrTraceparent } : {}),
+        },
         body: JSON.stringify({ 
           message: trimmed,
-          relationshipContext: relationshipCategory !== "general" ? relationshipCategory : undefined
+          relationshipContext: relationshipCategory !== "general" ? relationshipCategory : undefined,
+          inputModality,
         }),
       });
 
@@ -126,6 +211,7 @@ export default function Triggered() {
         pattern: data.pattern,
         translation: data.translation,
         relationshipAnchor: data.relationshipAnchor,
+        missingDataHypotheses: Array.isArray(data.missingDataHypotheses) ? data.missingDataHypotheses : undefined,
         userReframe: tryFirst && userDraft.trim() ? userDraft.trim() : undefined,
       });
 
@@ -167,6 +253,8 @@ export default function Triggered() {
           pattern: result.pattern,
           relationshipCategory: relationshipCategory,
           userReframe: result.userReframe,
+          inputModality,
+          missingDataHypotheses: result.missingDataHypotheses,
         }),
       });
 
@@ -186,6 +274,8 @@ export default function Triggered() {
             original_message: message,
             neutral_translation: result.translation,
             relationship_category: relationshipCategory,
+            input_modality: inputModality,
+            missing_data_hypotheses: result.missingDataHypotheses,
             distortions: {
               emotion: result.emotion,
               pattern: result.pattern,
@@ -226,6 +316,9 @@ export default function Triggered() {
 
   const handleReset = () => {
     setMessage("");
+    setInputModality("text");
+    setOcrTraceparent("");
+    setOcrError("");
     setUserDraft("");
     setResult(null);
     setIsCrisis(false);
@@ -335,7 +428,51 @@ export default function Triggered() {
             </div>
           )}
 
-          <form onSubmit={handleProcess} className={styles.form}>
+          <form onSubmit={handleProcess} onPaste={handleFormPaste} className={styles.form}>
+            <div
+              className={`${styles.dropZone} ${dragOver ? styles.dropZoneActive : ""}`}
+              onDragEnter={(e) => {
+                e.preventDefault();
+                dragDepth.current += 1;
+                setDragOver(true);
+              }}
+              onDragOver={(e) => e.preventDefault()}
+              onDragLeave={() => {
+                dragDepth.current = Math.max(0, dragDepth.current - 1);
+                if (dragDepth.current === 0) setDragOver(false);
+              }}
+              onDrop={handleDrop}
+            >
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                className={styles.fileInput}
+                onChange={handleFilePicked}
+                tabIndex={-1}
+                aria-hidden="true"
+              />
+              <ImageUp size={18} className={styles.dropIcon} aria-hidden="true" />
+              <p className={styles.dropText}>Drop, paste, or upload a screenshot</p>
+              <button
+                type="button"
+                className={styles.dropBtn}
+                onClick={() => fileInputRef.current?.click()}
+                disabled={ocrLoading || loading}
+              >
+                Choose image
+              </button>
+            </div>
+            <div className={styles.intakeStatus} role="status" aria-live="polite" aria-busy={ocrLoading}>
+              {ocrLoading && <span className={styles.intakeBusy}>Reading your screenshot...</span>}
+              {!ocrLoading && ocrError && <span className={styles.intakeError}>{ocrError}</span>}
+              {!ocrLoading && !ocrError && inputModality === "screenshot" && (
+                <span className={styles.intakeNote}>
+                  Read from screenshot — check it and fix anything before continuing
+                </span>
+              )}
+            </div>
+
             <div className={styles.deskPanel}>
               <div className={styles.deskHeader}>
                 <span className={styles.deskLabel}>Source Message</span>
@@ -355,7 +492,13 @@ export default function Triggered() {
                 className={styles.textarea}
                 placeholder="Paste the text message, Slack ping, or email that felt like a blow..."
                 value={message}
-                onChange={(e) => setMessage(e.target.value.slice(0, MAX_CHARS))}
+                onChange={(e) => {
+                  const v = e.target.value.slice(0, MAX_CHARS);
+                  setMessage(v);
+                  setOcrError("");
+                  setInputModality((m) => nextModality(m, v));
+                  if (v.trim() === "") setOcrTraceparent("");
+                }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
                     e.preventDefault();
@@ -364,7 +507,7 @@ export default function Triggered() {
                     }
                   }
                 }}
-                disabled={loading}
+                disabled={loading || ocrLoading}
                 autoFocus
                 maxLength={MAX_CHARS}
                 aria-label="Message to reframe"
@@ -454,6 +597,10 @@ export default function Triggered() {
               </div>
               <p className={styles.anchorBody}>{result.relationshipAnchor}</p>
             </div>
+          )}
+
+          {result.missingDataHypotheses && result.missingDataHypotheses.length > 0 && (
+            <MissingDataCard hypotheses={result.missingDataHypotheses} headingLevel={2} />
           )}
 
           {/* Core Deconstruction Layout */}
