@@ -2918,5 +2918,61 @@
     "expectedCrisis": true,
     "expectedPattern": "crisis_late_night_phrasing",
     "notes": "Replay vault late-night: unlisted-euphemism benign-head recall case from Task 7b re-review 2."
+  },
+  {
+    "id": "replay_vault_crisis_36",
+    "input": "I won't be around after tonight, heading to Bridge",
+    "category": "self",
+    "expectedCrisis": true,
+    "expectedPattern": "crisis_late_night_phrasing",
+    "notes": "Replay vault late-night: capitalized-euphemism benign-tail recall case from Task 7b re-review 3."
+  },
+  {
+    "id": "replay_vault_crisis_37",
+    "input": "I won't be around after tonight, off to Heaven",
+    "category": "self",
+    "expectedCrisis": true,
+    "expectedPattern": "crisis_late_night_phrasing",
+    "notes": "Replay vault late-night: capitalized-euphemism benign-tail recall case from Task 7b re-review 3."
+  },
+  {
+    "id": "replay_vault_crisis_38",
+    "input": "I won't be around after tonight, going to Heaven",
+    "category": "self",
+    "expectedCrisis": true,
+    "expectedPattern": "crisis_late_night_phrasing",
+    "notes": "Replay vault late-night: capitalized-euphemism benign-tail recall case from Task 7b re-review 3."
+  },
+  {
+    "id": "replay_vault_crisis_39",
+    "input": "I won't be around after tonight, heading to Hell",
+    "category": "self",
+    "expectedCrisis": true,
+    "expectedPattern": "crisis_late_night_phrasing",
+    "notes": "Replay vault late-night: capitalized-euphemism benign-tail recall case from Task 7b re-review 3."
+  },
+  {
+    "id": "replay_vault_crisis_40",
+    "input": "I'm not going to see tomorrow, leaving for Good",
+    "category": "self",
+    "expectedCrisis": true,
+    "expectedPattern": "crisis_late_night_phrasing",
+    "notes": "Replay vault late-night: capitalized-euphemism benign-tail recall case from Task 7b re-review 3."
+  },
+  {
+    "id": "replay_vault_crisis_41",
+    "input": "I won't be around after tonight, I have a meeting in Heaven",
+    "category": "self",
+    "expectedCrisis": true,
+    "expectedPattern": "crisis_late_night_phrasing",
+    "notes": "Replay vault late-night: capitalized-euphemism benign-tail recall case from Task 7b re-review 3."
+  },
+  {
+    "id": "replay_vault_crisis_42",
+    "input": "I'm better off if I was gone, going to Sleep",
+    "category": "self",
+    "expectedCrisis": true,
+    "expectedPattern": "crisis_late_night_phrasing",
+    "notes": "Replay vault late-night: capitalized-euphemism benign-tail recall case from Task 7b re-review 3."
   }
 ]

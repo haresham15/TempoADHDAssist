@@ -12,11 +12,32 @@
 // ("tomorrow's standup", "for the weekend") means the sentence is not a risk statement.
 const CLAUSE_END = String.raw`(?=\s*(?:$|[.!?]|[,;—–-]))`;
 
+// Capitalized euphemisms that must never count as a place name in BENIGN_TAIL
+// ("off to Heaven", "going to Sleep"). Matched case-insensitively as a prefix, with an
+// optional leading "the", in front of every capitalized-token slot.
+const EUPHEMISM_PLACES = [
+  "Heaven", "Hell", "Paradise", "Valhalla", "Nowhere", "Never", "Good", "Sleep", "Peace",
+  "Rest", "God", "Jesus", "Bridge", "Eternity", "Forever", "Oblivion", "Other Side", "the Afterlife",
+];
+// BENIGN_TAIL has no /i flag (place names stay case-sensitive) and JS has no inline (?i),
+// so each letter becomes a two-case character class.
+const NOT_EUPHEMISM = String.raw`(?!(?:[Tt][Hh][Ee]\s+)?(?:${EUPHEMISM_PLACES.map((w) =>
+  w
+    .replace(/^the\s+/i, "")
+    .split(/\s+/)
+    .map((part) => [...part].map((c) => `[${c.toUpperCase()}${c.toLowerCase()}]`).join(""))
+    .join(String.raw`\s+`)
+).join("|")}))`;
+const CAP_WORD = String.raw`${NOT_EUPHEMISM}[A-Z][a-z]+`;
+const CLOSED_DEST = String.raw`(?:my|our|a)\s+(?:honeymoon|vacation|trip|holiday)|the\s+(?:airport|office|conference|cabin|lake|beach)`;
+const TRAVEL_PREP = String.raw`(?:to|for|out\s+to|off\s+to|off\s+on|on)`;
+
 // Fail-closed benign continuation (case-sensitive on purpose, no /i flag). A late-night
 // pattern match is suppressed only when the ENTIRE remainder of the text after the
 // separator is one of these closed travel/schedule forms. Any extra word keeps it a crisis.
+// A proper-noun place is accepted only after the literal transport verbs flying|driving.
 const BENIGN_TAIL = new RegExp(
-  String.raw`^\s*[,;—–-]\s*(?:(?:flying|driving|heading|going|leaving|off)\s+(?:to|for|out\s+to|off\s+to|off\s+on|on)\s+(?:[A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2}|(?:my|our|a)\s+(?:honeymoon|vacation|trip|holiday)|the\s+(?:airport|office|conference|cabin|lake|beach))|I\s+have\s+a\s+(?:meeting|class|appointment|shift)\s+(?:at|in)\s+(?:\d{1,2}(?::\d{2})?\s*(?:am|pm)?|the\s+morning|[A-Z][a-z]+))[.!?]*\s*$`
+  String.raw`^\s*[,;—–-]\s*(?:(?:flying|driving)\s+${TRAVEL_PREP}\s+(?:${CAP_WORD}(?:\s+${CAP_WORD}){0,2}|${CLOSED_DEST})|(?:heading|going|leaving|off)\s+${TRAVEL_PREP}\s+(?:${CLOSED_DEST})|I\s+have\s+a\s+(?:meeting|class|appointment|shift)\s+(?:at|in)\s+(?:\d{1,2}(?::\d{2})?\s*(?:am|pm)?|the\s+morning|${CAP_WORD}))[.!?]*\s*$`
 );
 
 // Explicit crisis patterns that indicate acute self-harm or suicide intent
