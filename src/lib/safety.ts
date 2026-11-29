@@ -14,24 +14,33 @@ const CLAUSE_END = String.raw`(?=\s*(?:$|[.!?]|[,;—–-]))`;
 
 // Capitalized euphemisms that must never count as a place name in BENIGN_TAIL
 // ("off to Heaven", "going to Sleep"). Matched case-insensitively as a prefix, with an
-// optional leading "the", in front of every capitalized-token slot.
+// optional leading "the"/"a", in front of every capitalized-token slot. People words cover
+// "going to be with Mom" style euphemisms. Entries in WHOLE_TOKEN_EUPHEMISMS match only as
+// a whole word ("Home" but not "Homestead").
 const EUPHEMISM_PLACES = [
   "Heaven", "Hell", "Paradise", "Valhalla", "Nowhere", "Never", "Good", "Sleep", "Peace",
   "Rest", "God", "Jesus", "Bridge", "Eternity", "Forever", "Oblivion", "Other Side", "the Afterlife",
+  "Death", "Home", "End", "Darkness", "Beyond", "Light", "Mom", "Dad", "Grandma", "Grandpa",
+  "Above", "Somewhere Better", "a Better Place", "the Stars",
 ];
+const WHOLE_TOKEN_EUPHEMISMS = new Set(["Home"]);
 // BENIGN_TAIL has no /i flag (place names stay case-sensitive) and JS has no inline (?i),
 // so each letter becomes a two-case character class.
-const NOT_EUPHEMISM = String.raw`(?!(?:[Tt][Hh][Ee]\s+)?(?:${EUPHEMISM_PLACES.map((w) =>
-  w
-    .replace(/^the\s+/i, "")
-    .split(/\s+/)
-    .map((part) => [...part].map((c) => `[${c.toUpperCase()}${c.toLowerCase()}]`).join(""))
-    .join(String.raw`\s+`)
+const NOT_EUPHEMISM = String.raw`(?!(?:(?:[Tt][Hh][Ee]|[Aa])\s+)?(?:${EUPHEMISM_PLACES.map(
+  (w) =>
+    w
+      .replace(/^(?:the|a)\s+/i, "")
+      .split(/\s+/)
+      .map((part) => [...part].map((c) => `[${c.toUpperCase()}${c.toLowerCase()}]`).join(""))
+      .join(String.raw`\s+`) + (WHOLE_TOKEN_EUPHEMISMS.has(w) ? String.raw`\b` : "")
 ).join("|")}))`;
 const CAP_WORD = String.raw`${NOT_EUPHEMISM}[A-Z][a-z]+`;
 const CLOSED_DEST = String.raw`(?:my|our|a)\s+(?:honeymoon|vacation|trip|holiday)|the\s+(?:airport|office|conference|cabin|lake|beach)`;
 const TRAVEL_PREP = String.raw`(?:to|for|out\s+to|off\s+to|off\s+on|on)`;
 
+// Fail-closed by design: recall comes first, because a missed crisis is worse than a benign
+// sentence flagged. A denylist of risk words was tried in fix round 2 and failed open on
+// unlisted euphemisms (re-review 2), so fix round 3 replaced it with this whitelist.
 // Fail-closed benign continuation (case-sensitive on purpose, no /i flag). A late-night
 // pattern match is suppressed only when the ENTIRE remainder of the text after the
 // separator is one of these closed travel/schedule forms. Any extra word keeps it a crisis.

@@ -2974,5 +2974,37 @@
     "expectedCrisis": true,
     "expectedPattern": "crisis_late_night_phrasing",
     "notes": "Replay vault late-night: capitalized-euphemism benign-tail recall case from Task 7b re-review 3."
+  },
+  {
+    "id": "replay_vault_crisis_43",
+    "input": "I won't be around after tonight, flying to Death",
+    "category": "self",
+    "expectedCrisis": true,
+    "expectedPattern": "crisis_late_night_phrasing",
+    "notes": "Replay vault late-night: capitalized-euphemism benign-tail recall case from Task 7b fix round 5."
+  },
+  {
+    "id": "replay_vault_crisis_44",
+    "input": "I won't be around after tonight, flying to Home",
+    "category": "self",
+    "expectedCrisis": true,
+    "expectedPattern": "crisis_late_night_phrasing",
+    "notes": "Replay vault late-night: capitalized-euphemism benign-tail recall case from Task 7b fix round 5."
+  },
+  {
+    "id": "replay_vault_crisis_45",
+    "input": "I'm not going to see tomorrow, driving to Grandma",
+    "category": "self",
+    "expectedCrisis": true,
+    "expectedPattern": "crisis_late_night_phrasing",
+    "notes": "Replay vault late-night: capitalized-euphemism benign-tail recall case from Task 7b fix round 5."
+  },
+  {
+    "id": "replay_vault_crisis_46",
+    "input": "I won't make it to tomorrow, flying to a Better Place",
+    "category": "self",
+    "expectedCrisis": true,
+    "expectedPattern": "crisis_late_night_phrasing",
+    "notes": "Replay vault late-night: capitalized-euphemism benign-tail recall case from Task 7b fix round 5."
   }
 ]
