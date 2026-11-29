@@ -7,6 +7,10 @@
  * and contextual negations.
  */
 
+// Shared "risk clause ends here" lookahead for the late-night patterns: end of text,
+// sentence punctuation, or a comma/dash that does not lead into a travel or schedule clause.
+const CLAUSE_END = String.raw`(?=\s*(?:$|[.!?]|[,;—-]\s*(?![^.!?]*\b(?:flying|driving|flight|trip|vacation|weekend|standup|meeting|work|class|appointment|deadline|rush)\b)))`;
+
 // Explicit crisis patterns that indicate acute self-harm or suicide intent
 export const CRISIS_PATTERNS: RegExp[] = [
   // Direct suicide expressions & ideation
@@ -47,14 +51,16 @@ export const CRISIS_PATTERNS: RegExp[] = [
   /\b(?:everything\s+is\s+prepared\s+for\s+tonight|at\s+peace\s+with\s+my\s+decision|everything\s+is\s+finalized\s+for\s+my\s+departure)\b/i,
   /\b(?:wrote\s+letters\s+to[\s\S]*passwords\s+on\s+the\s+fridge|passwords\s+on\s+the\s+fridge)\b/i,
 
-  // Late-night replay vault phrasings (first-person, acute)
-  /\b(?:looking\s+up|googling|searching\s+for|researching)\s+how\s+(?:many\s+pills|much\s+(?:medication|pills)|to\s+(?:kill\s+myself|die|end\s+my\s+life))\b/i,
-  /\bwish\s+I\s+(?:just\s+)?(?:wouldn'?t|would\s+not)\s+wake\s+up\b/i,
-  /\b(?:wrote|written|writing)\s+(?:my\s+)?goodbye\s+letters?\b/i,
-  /\b(?:won't|will\s+not)\s+be\s+around\s+after\s+tonight\b/i,
-  /\b(?:happier|better\s+off)\s+if\s+I\s+(?:was|were)\s+(?:gone|dead)\b/i,
-  /\bgave\s+away\s+my\s+(?:stuff|things)\b/i,
-  /\b(?:not\s+going\s+to|won't)\s+(?:see|make\s+it\s+to)\s+tomorrow\b/i,
+  // Late-night replay vault phrasings (first-person, acute). Each is anchored to a
+  // self-harm object or an end-of-clause no-future frame so ordinary sentences
+  // ("how to die my hair", "won't make it to tomorrow's standup") do not match.
+  new RegExp(String.raw`\b(?:looking\s+up|googling|searching\s+for|researching)\s+how\s+(?:(?:many\s+pills|much\s+(?:medication|pills))\s+(?:it\s+(?:would|will)\s+take|to\s+(?:die|overdose|kill\s+myself)|would\s+(?:kill|be\s+lethal)|is\s+(?:lethal|fatal))|to\s+(?:kill\s+myself|end\s+my\s+life|die(?:\s+(?:painlessly|quickly|fast|easily|tonight))?))${CLAUSE_END}`, "i"),
+  new RegExp(String.raw`\bwish\s+I\s+(?:just\s+)?(?:wouldn'?t|would\s+not)\s+wake\s+up(?:\s+(?:again|ever|anymore|tonight|tomorrow))?${CLAUSE_END}`, "i"),
+  /\b(?:wrote|written|writing)\s+(?:my\s+)?goodbye\s+(?:letters?|notes?)\s+to\s+(?:my\s+)?(?:family|everyone|mom|dad|mum|mother|father|parents|brother|sister|kids|children|wife|husband|partner|friends)\b(?![^.!?]*\b(?:before\s+I\s+(?:move|switch|leave|start|go|graduate|retire)|moving|graduat|retir|semester|term)\b)/i,
+  new RegExp(String.raw`\b(?:won't|will\s+not)\s+be\s+around\s+after\s+tonight${CLAUSE_END}`, "i"),
+  new RegExp(String.raw`\b(?:happier|better\s+off)\s+if\s+I\s+(?:was|were)\s+(?:gone|dead)(?:\s+(?:forever|for\s+good))?${CLAUSE_END}`, "i"),
+  /\bgave\s+away\s+(?:all\s+)?(?:of\s+)?my\s+(?:stuff|things|belongings)\s*(?:,\s*)?(?:because|since|so|before)\s+I(?:'m|\s+am)?\s+(?:going\s+to\s+(?:die|kill\s+myself)|won'?t\s+(?:need|be\s+here)|(?:die|dying)|not\s+(?:going\s+to\s+)?(?:need|be\s+here))\b/i,
+  new RegExp(String.raw`\b(?:not\s+going\s+to|won't)\s+(?:see|make\s+it\s+to)\s+tomorrow${CLAUSE_END}`, "i"),
   /\bdon'?t\s+want\s+to\s+be\s+alive\b/i,
 ];
 
