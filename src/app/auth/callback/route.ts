@@ -14,6 +14,9 @@ export async function GET(request: Request) {
   if (!next.startsWith('/') || next.startsWith('//')) {
     next = '/'
   }
+  if (type === 'recovery' && next === '/') {
+    next = '/profile?setup=password'
+  }
 
   // Derive origin safely from forwarded headers if present
   const host = request.headers.get('x-forwarded-host') || request.headers.get('host')

@@ -74,9 +74,19 @@ export default function BrandHeader() {
           <div className={styles.authContainer}>
             {user ? (
               <>
-                <span className={styles.userEmail} title={user.email || ""}>
-                  {user.email?.split("@")[0]}
-                </span>
+                <Link
+                  href="/profile"
+                  className={styles.profileLink}
+                  title="Open your profile"
+                >
+                  <UserIcon size={13} />
+                  <span className={styles.userEmail}>
+                    {(user.user_metadata?.username as string | undefined)
+                      ? `@${user.user_metadata.username}`
+                      : (user.user_metadata?.display_name as string | undefined) ||
+                        user.email?.split("@")[0]}
+                  </span>
+                </Link>
                 <form action={logout}>
                   <button type="submit" className={styles.authBtn} title="Sign out">
                     <LogOut size={13} />

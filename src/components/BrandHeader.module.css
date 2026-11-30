@@ -111,9 +111,27 @@
   gap: 0.5rem;
 }
 
+.profileLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--text-secondary);
+  text-decoration: none;
+  padding: 0.32rem 0.65rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  transition: background-color 0.18s var(--easing), border-color 0.18s var(--easing), color 0.18s var(--easing);
+}
+
+.profileLink:hover {
+  color: var(--text-primary);
+  background: var(--bg-surface);
+  border-color: var(--border-hairline);
+}
+
 .userEmail {
   font-size: 0.8rem;
-  color: var(--text-secondary);
+  color: inherit;
   max-width: 130px;
   overflow: hidden;
   text-overflow: ellipsis;

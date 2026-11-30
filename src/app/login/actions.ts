@@ -286,7 +286,7 @@ export async function requestPasswordReset(
   try {
     const supabase = await createClient()
     const callbackUrl = await getRedirectTarget()
-    const redirectTo = `${callbackUrl}?next=${encodeURIComponent('/login?mode=update-password')}`
+    const redirectTo = `${callbackUrl}?next=${encodeURIComponent('/profile?setup=password')}`
 
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
       redirectTo,
@@ -299,7 +299,7 @@ export async function requestPasswordReset(
 
     return {
       status: 'success',
-      message: `Password setup/reset email sent to ${email}. Open the link in your inbox (or spam folder) to set your password.`,
+      message: `Password setup/reset email sent to ${email}. Click the link in your inbox (or spam folder) — once signed in, you can set your password on your Profile page.`,
     }
   } catch (err) {
     console.error('[auth] requestPasswordReset unexpected error:', err)
