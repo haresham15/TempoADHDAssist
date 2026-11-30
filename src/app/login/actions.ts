@@ -36,7 +36,7 @@ function formatAuthError(
       status: 'error',
       code,
       message:
-        'Email or password did not match. Double-check your credentials, or create a new account with Sign Up.',
+        'Email or password did not match. Double-check your credentials, use Forgot / Set Password below, or create a new account with Sign Up.',
     }
   }
 
@@ -230,7 +230,7 @@ export async function signUpWithPassword(
         status: 'error',
         code: 'user_already_exists',
         message:
-          'An account with this email may already exist. Try signing in with your password or using Magic Link.',
+          'An account with this email already exists. Switch to Sign In, or use Forgot / Set Password if you need to set a password.',
       }
     }
 
@@ -261,6 +261,108 @@ export async function signUpWithPassword(
   }
 
   return { status: 'error', code: 'unknown', message: 'Unable to complete sign-up.' }
+}
+
+/**
+ * Send Password Reset / Set-Password Email
+ */
+export async function requestPasswordReset(
+  formData: FormData
+): Promise<AuthActionState> {
+  const configError = getSupabaseConfigError()
+  if (configError) return configError
+
+  const rawEmail = formData.get('email')
+  const email = typeof rawEmail === 'string' ? rawEmail.trim().toLowerCase() : ''
+
+  if (!email || !email.includes('@')) {
+    return {
+      status: 'error',
+      code: 'validation_error',
+      message: 'Please enter a valid email address.',
+    }
+  }
+
+  try {
+    const supabase = await createClient()
+    const callbackUrl = await getRedirectTarget()
+    const redirectTo = `${callbackUrl}?next=${encodeURIComponent('/login?mode=update-password')}`
+
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo,
+    })
+
+    if (error) {
+      console.error('[auth] resetPasswordForEmail failed:', error.code, error.status, error.message)
+      return formatAuthError(error, 'signin')
+    }
+
+    return {
+      status: 'success',
+      message: `Password setup/reset email sent to ${email}. Open the link in your inbox (or spam folder) to set your password.`,
+    }
+  } catch (err) {
+    console.error('[auth] requestPasswordReset unexpected error:', err)
+    return {
+      status: 'error',
+      code: 'unexpected_error',
+      message:
+        err instanceof Error && err.message && err.message.toLowerCase() !== 'error'
+          ? `Could not send reset email: ${err.message}`
+          : 'Unexpected error sending password reset email. Please try again.',
+    }
+  }
+}
+
+/**
+ * Set New Password after clicking recovery link
+ */
+export async function updatePassword(
+  formData: FormData
+): Promise<AuthActionState> {
+  const configError = getSupabaseConfigError()
+  if (configError) return configError
+
+  const rawPassword = formData.get('password')
+  const password = typeof rawPassword === 'string' ? rawPassword : ''
+
+  if (!password || password.length < 6) {
+    return {
+      status: 'error',
+      code: 'validation_error',
+      message: 'New password must be at least 6 characters.',
+    }
+  }
+
+  let shouldRedirect = false
+  try {
+    const supabase = await createClient()
+    const { error } = await supabase.auth.updateUser({ password })
+
+    if (error) {
+      console.error('[auth] updateUser password failed:', error.code, error.status, error.message)
+      return formatAuthError(error, 'signin')
+    }
+
+    shouldRedirect = true
+  } catch (err) {
+    console.error('[auth] updatePassword unexpected error:', err)
+    return {
+      status: 'error',
+      code: 'unexpected_error',
+      message:
+        err instanceof Error && err.message && err.message.toLowerCase() !== 'error'
+          ? `Could not update password: ${err.message}`
+          : 'Unexpected error updating password. Please try again.',
+    }
+  }
+
+  if (shouldRedirect) {
+    revalidatePath('/', 'layout')
+    redirect('/')
+  }
+
+  return { status: 'error', code: 'unknown', message: 'Unable to update password.' }
 }
 
 /**

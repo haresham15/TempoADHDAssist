@@ -8,6 +8,8 @@ import { ArrowLeft, KeyRound, CheckCircle2, AlertCircle } from 'lucide-react'
 import {
   signInWithPassword,
   signUpWithPassword,
+  requestPasswordReset,
+  updatePassword,
   type AuthActionState,
 } from './actions'
 import styles from './page.module.css'
@@ -54,18 +56,26 @@ export default function LoginForm() {
     queryMessage?.toLowerCase().includes('account created')
       ? 'success'
       : 'error')
-  const initialIsSignUp = searchParams.get('authType') === 'signup'
+  const queryMode = searchParams.get('mode')
+  const initialView: 'signin' | 'signup' | 'forgot' | 'update-password' =
+    queryMode === 'update-password'
+      ? 'update-password'
+      : queryMode === 'forgot'
+        ? 'forgot'
+        : searchParams.get('authType') === 'signup'
+          ? 'signup'
+          : 'signin'
 
-  const [isSignUp, setIsSignUp] = useState(initialIsSignUp)
+  const [view, setView] = useState<'signin' | 'signup' | 'forgot' | 'update-password'>(initialView)
   const [hideBanner, setHideBanner] = useState(false)
 
-  const [activeState, passwordAction, isPending] = useActionState(
+  const [activeState, formAction, isPending] = useActionState(
     async (_prev: AuthActionState, formData: FormData) => {
       setHideBanner(false)
-      return runServerActionSafely(
-        isSignUp ? signUpWithPassword : signInWithPassword,
-        formData
-      )
+      if (view === 'signup') return runServerActionSafely(signUpWithPassword, formData)
+      if (view === 'forgot') return runServerActionSafely(requestPasswordReset, formData)
+      if (view === 'update-password') return runServerActionSafely(updatePassword, formData)
+      return runServerActionSafely(signInWithPassword, formData)
     },
     INITIAL_AUTH_STATE
   )
@@ -102,13 +112,23 @@ export default function LoginForm() {
         </div>
 
         <h1 className={styles.title}>
-          {isSignUp ? "Create Your Account" : "Welcome Back"}
+          {view === 'signup'
+            ? "Create Your Account"
+            : view === 'forgot'
+              ? "Set or Reset Password"
+              : view === 'update-password'
+                ? "Choose a New Password"
+                : "Welcome Back"}
         </h1>
 
         <p className={styles.subtitle}>
-          {isSignUp
+          {view === 'signup'
             ? "Sign up with email and password to sync reflections across devices."
-            : "Enter your email and password to sign in to your saved sessions."}
+            : view === 'forgot'
+              ? "Enter your email and we'll send you a link to set or reset your password."
+              : view === 'update-password'
+                ? "Enter a new password (at least 6 characters) for your account."
+                : "Enter your email and password to sign in to your saved sessions."}
         </p>
 
         {/* Message / Error Notification Box (Prominent above form inputs) */}
@@ -136,43 +156,55 @@ export default function LoginForm() {
           </div>
         )}
 
-        {/* Email & Password Form */}
+        {/* Email & Password / Reset Form */}
         <form 
           className={styles.form}
-          action={passwordAction}
+          action={formAction}
         >
-          <div className={styles.fieldWrapper}>
-            <label className={styles.fieldLabel} htmlFor="email-input">
-              Email Address
-            </label>
-            <input 
-              id="email-input"
-              type="email" 
-              name="email" 
-              placeholder="your.email@example.com" 
-              required 
-              className={styles.input}
-              autoComplete="email"
-              aria-label="Email address"
-            />
-          </div>
+          {view !== 'update-password' && (
+            <div className={styles.fieldWrapper}>
+              <label className={styles.fieldLabel} htmlFor="email-input">
+                Email Address
+              </label>
+              <input 
+                id="email-input"
+                type="email" 
+                name="email" 
+                placeholder="your.email@example.com" 
+                required 
+                className={styles.input}
+                autoComplete="email"
+                aria-label="Email address"
+              />
+            </div>
+          )}
 
-          <div className={styles.fieldWrapper}>
-            <label className={styles.fieldLabel} htmlFor="password-input">
-              Password
-            </label>
-            <input 
-              id="password-input"
-              type="password" 
-              name="password" 
-              placeholder={isSignUp ? "Create a password (min. 6 chars)" : "Enter your password"} 
-              required 
-              minLength={6}
-              className={styles.input}
-              autoComplete={isSignUp ? "new-password" : "current-password"}
-              aria-label="Password"
-            />
-          </div>
+          {view !== 'forgot' && (
+            <div className={styles.fieldWrapper}>
+              <label className={styles.fieldLabel} htmlFor="password-input">
+                {view === 'update-password' ? 'New Password' : 'Password'}
+              </label>
+              <input 
+                id="password-input"
+                type="password" 
+                name="password" 
+                placeholder={
+                  view === 'signup' || view === 'update-password'
+                    ? "Create a password (min. 6 chars)"
+                    : "Enter your password"
+                } 
+                required 
+                minLength={6}
+                className={styles.input}
+                autoComplete={
+                  view === 'signup' || view === 'update-password'
+                    ? "new-password"
+                    : "current-password"
+                }
+                aria-label={view === 'update-password' ? 'New password' : 'Password'}
+              />
+            </div>
+          )}
 
           <button 
             type="submit" 
@@ -180,24 +212,65 @@ export default function LoginForm() {
             className={styles.submitBtn}
           >
             {isPending 
-              ? (isSignUp ? "Creating Account..." : "Signing In...")
-              : (isSignUp ? "Sign Up" : "Sign In")
+              ? (view === 'signup'
+                  ? "Creating Account..."
+                  : view === 'forgot'
+                    ? "Sending Reset Link..."
+                    : view === 'update-password'
+                      ? "Saving Password..."
+                      : "Signing In...")
+              : (view === 'signup'
+                  ? "Sign Up"
+                  : view === 'forgot'
+                    ? "Send Password Link"
+                    : view === 'update-password'
+                      ? "Save New Password"
+                      : "Sign In")
             }
           </button>
 
-          <div className={styles.toggleAuthMode}>
-            <span>{isSignUp ? "Already have an account?" : "Don't have an account?"}</span>
-            <button
-              type="button"
-              className={styles.toggleLinkBtn}
-              onClick={() => {
-                setIsSignUp(!isSignUp);
-                setHideBanner(true);
-              }}
-            >
-              {isSignUp ? "Sign In" : "Sign Up"}
-            </button>
-          </div>
+          {view === 'signin' || view === 'signup' ? (
+            <>
+              <div className={styles.toggleAuthMode}>
+                <span>{view === 'signup' ? "Already have an account?" : "Don't have an account?"}</span>
+                <button
+                  type="button"
+                  className={styles.toggleLinkBtn}
+                  onClick={() => {
+                    setView(view === 'signup' ? 'signin' : 'signup')
+                    setHideBanner(true)
+                  }}
+                >
+                  {view === 'signup' ? "Sign In" : "Sign Up"}
+                </button>
+              </div>
+              <div className={styles.toggleAuthMode} style={{ marginTop: '-0.25rem' }}>
+                <button
+                  type="button"
+                  className={styles.toggleLinkBtn}
+                  onClick={() => {
+                    setView('forgot')
+                    setHideBanner(true)
+                  }}
+                >
+                  Forgot or need to set a password?
+                </button>
+              </div>
+            </>
+          ) : (
+            <div className={styles.toggleAuthMode}>
+              <button
+                type="button"
+                className={styles.toggleLinkBtn}
+                onClick={() => {
+                  setView('signin')
+                  setHideBanner(true)
+                }}
+              >
+                Back to Sign In
+              </button>
+            </div>
+          )}
         </form>
       </div>
     </div>
