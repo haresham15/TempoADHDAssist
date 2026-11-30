@@ -4,9 +4,8 @@ import { useSearchParams } from 'next/navigation'
 import { useActionState, useState } from 'react'
 import BrandHeader from '@/components/BrandHeader'
 import Link from 'next/link'
-import { ArrowLeft, Mail, KeyRound, CheckCircle2, AlertCircle } from 'lucide-react'
+import { ArrowLeft, KeyRound, CheckCircle2, AlertCircle } from 'lucide-react'
 import {
-  signInWithMagicLink,
   signInWithPassword,
   signUpWithPassword,
   type AuthActionState,
@@ -55,14 +54,12 @@ export default function LoginForm() {
     queryMessage?.toLowerCase().includes('account created')
       ? 'success'
       : 'error')
-  const initialMode = searchParams.get('mode') === 'magic' ? 'magic' : 'password'
   const initialIsSignUp = searchParams.get('authType') === 'signup'
 
-  const [mode, setMode] = useState<'password' | 'magic'>(initialMode)
   const [isSignUp, setIsSignUp] = useState(initialIsSignUp)
   const [hideBanner, setHideBanner] = useState(false)
 
-  const [passwordState, passwordAction, isPasswordPending] = useActionState(
+  const [activeState, passwordAction, isPending] = useActionState(
     async (_prev: AuthActionState, formData: FormData) => {
       setHideBanner(false)
       return runServerActionSafely(
@@ -72,17 +69,6 @@ export default function LoginForm() {
     },
     INITIAL_AUTH_STATE
   )
-
-  const [magicState, magicAction, isMagicPending] = useActionState(
-    async (_prev: AuthActionState, formData: FormData) => {
-      setHideBanner(false)
-      return runServerActionSafely(signInWithMagicLink, formData)
-    },
-    INITIAL_AUTH_STATE
-  )
-
-  const activeState = mode === 'password' ? passwordState : magicState
-  const isPending = mode === 'password' ? isPasswordPending : isMagicPending
 
   let bannerMessage = ''
   let bannerType: 'error' | 'success' = 'error'
@@ -112,58 +98,18 @@ export default function LoginForm() {
 
       <div className={styles.card}>
         <div className={styles.iconCircle}>
-          {mode === 'password' ? (
-            <KeyRound size={26} strokeWidth={1.8} />
-          ) : (
-            <Mail size={26} strokeWidth={1.8} />
-          )}
+          <KeyRound size={26} strokeWidth={1.8} />
         </div>
 
         <h1 className={styles.title}>
-          {mode === 'password' 
-            ? (isSignUp ? "Create Your Account" : "Welcome Back")
-            : "Passwordless Magic Link"
-          }
+          {isSignUp ? "Create Your Account" : "Welcome Back"}
         </h1>
 
         <p className={styles.subtitle}>
-          {mode === 'password'
-            ? (isSignUp 
-                ? "Sign up with email and password to sync reflections across devices."
-                : "Enter your email and password to sign in to your saved sessions.")
-            : "Enter your email address and we'll send you a secure one-click sign-in link."
-          }
+          {isSignUp
+            ? "Sign up with email and password to sync reflections across devices."
+            : "Enter your email and password to sign in to your saved sessions."}
         </p>
-
-        {/* Method Switcher: Password vs Magic Link */}
-        <div className={styles.methodTabs} role="tablist" aria-label="Authentication method">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'password'}
-            className={`${styles.tabBtn} ${mode === 'password' ? styles.activeTabBtn : ''}`}
-            onClick={() => {
-              setMode('password')
-              setHideBanner(true)
-            }}
-          >
-            <KeyRound size={14} />
-            <span>Password</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'magic'}
-            className={`${styles.tabBtn} ${mode === 'magic' ? styles.activeTabBtn : ''}`}
-            onClick={() => {
-              setMode('magic')
-              setHideBanner(true)
-            }}
-          >
-            <Mail size={14} />
-            <span>Magic Link</span>
-          </button>
-        </div>
 
         {/* Message / Error Notification Box (Prominent above form inputs) */}
         {bannerMessage && (
@@ -190,101 +136,69 @@ export default function LoginForm() {
           </div>
         )}
 
-        {/* Form: Password Mode */}
-        {mode === 'password' ? (
-          <form 
-            className={styles.form}
-            action={passwordAction}
+        {/* Email & Password Form */}
+        <form 
+          className={styles.form}
+          action={passwordAction}
+        >
+          <div className={styles.fieldWrapper}>
+            <label className={styles.fieldLabel} htmlFor="email-input">
+              Email Address
+            </label>
+            <input 
+              id="email-input"
+              type="email" 
+              name="email" 
+              placeholder="your.email@example.com" 
+              required 
+              className={styles.input}
+              autoComplete="email"
+              aria-label="Email address"
+            />
+          </div>
+
+          <div className={styles.fieldWrapper}>
+            <label className={styles.fieldLabel} htmlFor="password-input">
+              Password
+            </label>
+            <input 
+              id="password-input"
+              type="password" 
+              name="password" 
+              placeholder={isSignUp ? "Create a password (min. 6 chars)" : "Enter your password"} 
+              required 
+              minLength={6}
+              className={styles.input}
+              autoComplete={isSignUp ? "new-password" : "current-password"}
+              aria-label="Password"
+            />
+          </div>
+
+          <button 
+            type="submit" 
+            disabled={isPending}
+            className={styles.submitBtn}
           >
-            <div className={styles.fieldWrapper}>
-              <label className={styles.fieldLabel} htmlFor="email-input">
-                Email Address
-              </label>
-              <input 
-                id="email-input"
-                type="email" 
-                name="email" 
-                placeholder="your.email@example.com" 
-                required 
-                className={styles.input}
-                autoComplete="email"
-                aria-label="Email address"
-              />
-            </div>
+            {isPending 
+              ? (isSignUp ? "Creating Account..." : "Signing In...")
+              : (isSignUp ? "Sign Up" : "Sign In")
+            }
+          </button>
 
-            <div className={styles.fieldWrapper}>
-              <label className={styles.fieldLabel} htmlFor="password-input">
-                Password
-              </label>
-              <input 
-                id="password-input"
-                type="password" 
-                name="password" 
-                placeholder={isSignUp ? "Create a password (min. 6 chars)" : "Enter your password"} 
-                required 
-                minLength={6}
-                className={styles.input}
-                autoComplete={isSignUp ? "new-password" : "current-password"}
-                aria-label="Password"
-              />
-            </div>
-
-            <button 
-              type="submit" 
-              disabled={isPending}
-              className={styles.submitBtn}
+          <div className={styles.toggleAuthMode}>
+            <span>{isSignUp ? "Already have an account?" : "Don't have an account?"}</span>
+            <button
+              type="button"
+              className={styles.toggleLinkBtn}
+              onClick={() => {
+                setIsSignUp(!isSignUp);
+                setHideBanner(true);
+              }}
             >
-              {isPending 
-                ? (isSignUp ? "Creating Account..." : "Signing In...")
-                : (isSignUp ? "Sign Up" : "Sign In")
-              }
+              {isSignUp ? "Sign In" : "Sign Up"}
             </button>
-
-            <div className={styles.toggleAuthMode}>
-              <span>{isSignUp ? "Already have an account?" : "Don't have an account?"}</span>
-              <button
-                type="button"
-                className={styles.toggleLinkBtn}
-                onClick={() => {
-                  setIsSignUp(!isSignUp);
-                  setHideBanner(true);
-                }}
-              >
-                {isSignUp ? "Sign In" : "Sign Up"}
-              </button>
-            </div>
-          </form>
-        ) : (
-          /* Form: Magic Link Mode */
-          <form 
-            className={styles.form}
-            action={magicAction}
-          >
-            <div className={styles.fieldWrapper}>
-              <label className={styles.fieldLabel} htmlFor="magic-email-input">
-                Email Address
-              </label>
-              <input 
-                id="magic-email-input"
-                type="email" 
-                name="email" 
-                placeholder="your.email@example.com" 
-                required 
-                className={styles.input}
-                autoComplete="email"
-                aria-label="Email address"
-              />
-            </div>
-
-            <button 
-              type="submit" 
-              disabled={isPending}
-              className={styles.submitBtn}
-            >
-              {isPending ? "Sending link..." : "Send Magic Link"}
-            </button>
-          </form>
-        )}
+          </div>
+        </form>
       </div>
     </div>
   )

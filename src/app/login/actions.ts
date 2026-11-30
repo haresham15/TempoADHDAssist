@@ -25,7 +25,7 @@ function getSupabaseConfigError(): AuthActionState | null {
 
 function formatAuthError(
   error: { message?: string; code?: string; status?: number },
-  flow: 'signin' | 'signup' | 'magic'
+  flow: 'signin' | 'signup'
 ): AuthActionState {
   const rawMessage = (error.message || '').trim()
   const lower = rawMessage.toLowerCase()
@@ -36,7 +36,7 @@ function formatAuthError(
       status: 'error',
       code,
       message:
-        'Email or password did not match. Double-check your credentials, switch to Magic Link, or create an account with Sign Up.',
+        'Email or password did not match. Double-check your credentials, or create a new account with Sign Up.',
     }
   }
 
@@ -45,7 +45,7 @@ function formatAuthError(
       status: 'error',
       code,
       message:
-        'Your email address has not been confirmed yet. Check your inbox (and spam folder) for the confirmation link, or sign in using Magic Link.',
+        'Your email address has not been confirmed yet. Check your inbox (and spam folder) for the confirmation link.',
     }
   }
 
@@ -59,8 +59,8 @@ function formatAuthError(
       status: 'error',
       code,
       message:
-        flow === 'magic'
-          ? 'Too many login emails were requested recently. Please wait a minute and try again, or use Password sign-in.'
+        flow === 'signup'
+          ? 'Too many sign-up emails were requested recently. Please wait a minute and try again.'
           : 'Too many sign-in attempts right now. Please wait a minute and try again.',
     }
   }
@@ -70,7 +70,7 @@ function formatAuthError(
       status: 'error',
       code,
       message:
-        'An account with this email already exists. Switch to Sign In with your password or use Magic Link.',
+        'An account with this email already exists. Switch to Sign In with your password.',
     }
   }
 
@@ -106,64 +106,9 @@ async function getRedirectTarget() {
   return `${siteUrl.replace(/\/$/, '')}/auth/callback`
 }
 
-/**
- * Passwordless Magic Link Sign-In / Sign-Up
- */
-export async function signInWithMagicLink(
-  formData: FormData
-): Promise<AuthActionState> {
-  const configError = getSupabaseConfigError()
-  if (configError) return configError
-
-  const rawEmail = formData.get('email')
-  const email = typeof rawEmail === 'string' ? rawEmail.trim().toLowerCase() : ''
-
-  if (!email || !email.includes('@')) {
-    return {
-      status: 'error',
-      code: 'validation_error',
-      message: 'Please enter a valid email address.',
-    }
-  }
-
-  try {
-    const supabase = await createClient()
-    const redirectTarget = await getRedirectTarget()
-
-    const { error } = await supabase.auth.signInWithOtp({
-      email,
-      options: {
-        shouldCreateUser: true,
-        emailRedirectTo: redirectTarget,
-      },
-    })
-
-    if (error) {
-      console.error('[auth] signInWithOtp failed:', error.code, error.status, error.message)
-      return formatAuthError(error, 'magic')
-    }
-
-    revalidatePath('/', 'layout')
-    return {
-      status: 'success',
-      message: `Magic link sent to ${email}. Check your inbox (and spam folder) to finish signing in.`,
-    }
-  } catch (err) {
-    console.error('[auth] signInWithMagicLink unexpected error:', err)
-    return {
-      status: 'error',
-      code: 'unexpected_error',
-      message:
-        err instanceof Error && err.message && err.message.toLowerCase() !== 'error'
-          ? `Could not send magic link: ${err.message}`
-          : 'Unexpected error sending magic link. Please try again.',
-    }
-  }
-}
-
 // Backwards-compatible default
 export async function login(formData: FormData): Promise<AuthActionState> {
-  return signInWithMagicLink(formData)
+  return signInWithPassword(formData)
 }
 
 /**
