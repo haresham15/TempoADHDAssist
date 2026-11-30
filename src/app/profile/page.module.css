@@ -230,6 +230,36 @@
   line-height: 1.45;
 }
 
+.passwordWrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.passwordInput {
+  padding-right: 2.6rem;
+}
+
+.eyeBtn {
+  position: absolute;
+  right: 0.55rem;
+  background: none;
+  border: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+  padding: 0.28rem;
+  border-radius: var(--radius-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.18s var(--easing), background-color 0.18s var(--easing);
+}
+
+.eyeBtn:hover {
+  color: var(--text-primary);
+  background: var(--bg-surface);
+}
+
 .input:focus,
 .select:focus,
 .textarea:focus {

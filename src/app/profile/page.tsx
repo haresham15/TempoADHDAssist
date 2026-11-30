@@ -8,6 +8,8 @@ import {
   AlertCircle,
   CheckCircle2,
   ChevronLeft,
+  Eye,
+  EyeOff,
   History,
   KeyRound,
   LogOut,
@@ -54,6 +56,7 @@ function ProfileContent() {
 
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
   const [passwordNotice, setPasswordNotice] = useState<{
     type: "success" | "error";
@@ -434,17 +437,27 @@ function ProfileContent() {
                 <label className={styles.fieldLabel} htmlFor="profile-new-password">
                   New Password
                 </label>
-                <input
-                  id="profile-new-password"
-                  type="password"
-                  className={styles.input}
-                  placeholder="At least 6 characters"
-                  minLength={6}
-                  required
-                  autoComplete="new-password"
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                />
+                <div className={styles.passwordWrapper}>
+                  <input
+                    id="profile-new-password"
+                    type={showPassword ? "text" : "password"}
+                    className={`${styles.input} ${styles.passwordInput}`}
+                    placeholder="At least 6 characters"
+                    minLength={6}
+                    required
+                    autoComplete="new-password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className={styles.eyeBtn}
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                  >
+                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
               </div>
 
               <div className={styles.fieldWrapper}>
@@ -453,7 +466,7 @@ function ProfileContent() {
                 </label>
                 <input
                   id="profile-confirm-password"
-                  type="password"
+                  type={showPassword ? "text" : "password"}
                   className={styles.input}
                   placeholder="Re-enter password"
                   minLength={6}

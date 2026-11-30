@@ -1,64 +1,65 @@
 'use client'
 
-import { useSearchParams } from 'next/navigation'
-import { useActionState, useState } from 'react'
-import BrandHeader from '@/components/BrandHeader'
+import { useState } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
-import { ArrowLeft, KeyRound, CheckCircle2, AlertCircle } from 'lucide-react'
 import {
-  signInWithPassword,
-  signUpWithPassword,
-  requestPasswordReset,
-  updatePassword,
-  type AuthActionState,
-} from './actions'
+  AlertCircle,
+  ArrowLeft,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  KeyRound,
+} from 'lucide-react'
+import BrandHeader from '@/components/BrandHeader'
+import { createClient } from '@/lib/supabase/client'
+import { formatAuthError } from '@/lib/authErrors'
 import styles from './page.module.css'
 
-const INITIAL_AUTH_STATE: AuthActionState = {
-  status: 'idle',
-  message: '',
+type AuthView = 'signin' | 'signup' | 'forgot' | 'update-password'
+
+interface BannerState {
+  type: 'error' | 'success'
+  message: string
+  code?: string
 }
 
-function isNextRedirectError(err: unknown): boolean {
+function GoogleIcon() {
   return (
-    err !== null &&
-    typeof err === 'object' &&
-    'digest' in err &&
-    String((err as { digest?: string }).digest).startsWith('NEXT_REDIRECT')
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="#4285F4"
+        d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
+      />
+    </svg>
   )
 }
 
-function runServerActionSafely(
-  fn: (formData: FormData) => Promise<AuthActionState>,
-  formData: FormData
-): Promise<AuthActionState> {
-  return fn(formData).catch((err: unknown) => {
-    if (isNextRedirectError(err)) throw err
-    console.error('[LoginForm] Auth action failed:', err)
-    const raw = err instanceof Error ? err.message.trim() : ''
-    return {
-      status: 'error',
-      code: 'client_action_error',
-      message:
-        raw && raw.toLowerCase() !== 'error'
-          ? `Sign-in request failed: ${raw}`
-          : 'Unable to reach the sign-in service. Please refresh the page and try again.',
-    }
-  })
-}
-
 export default function LoginForm() {
+  const router = useRouter()
   const searchParams = useSearchParams()
   const queryMessage = searchParams.get('message')
   const queryMessageType =
-    searchParams.get('type') ||
-    (queryMessage?.toLowerCase().includes('check your email') ||
-    queryMessage?.toLowerCase().includes('account created')
+    searchParams.get('type') === 'success' ||
+    queryMessage?.toLowerCase().includes('check your email')
       ? 'success'
-      : 'error')
+      : 'error'
+
   const queryMode = searchParams.get('mode')
-  const initialView: 'signin' | 'signup' | 'forgot' | 'update-password' =
-    queryMode === 'update-password'
+  const initialView: AuthView =
+    queryMode === 'update-password' || searchParams.get('setup') === 'password'
       ? 'update-password'
       : queryMode === 'forgot'
         ? 'forgot'
@@ -66,39 +67,209 @@ export default function LoginForm() {
           ? 'signup'
           : 'signin'
 
-  const [view, setView] = useState<'signin' | 'signup' | 'forgot' | 'update-password'>(initialView)
-  const [hideBanner, setHideBanner] = useState(false)
+  const [view, setView] = useState<AuthView>(initialView)
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
+  const [isPending, setIsPending] = useState(false)
+  const [isGooglePending, setIsGooglePending] = useState(false)
+  const [banner, setBanner] = useState<BannerState | null>(null)
+  const [hideQueryBanner, setHideQueryBanner] = useState(false)
 
-  const [activeState, formAction, isPending] = useActionState(
-    async (_prev: AuthActionState, formData: FormData) => {
-      setHideBanner(false)
-      if (view === 'signup') return runServerActionSafely(signUpWithPassword, formData)
-      if (view === 'forgot') return runServerActionSafely(requestPasswordReset, formData)
-      if (view === 'update-password') return runServerActionSafely(updatePassword, formData)
-      return runServerActionSafely(signInWithPassword, formData)
-    },
-    INITIAL_AUTH_STATE
-  )
+  const switchView = (nextView: AuthView) => {
+    setView(nextView)
+    setBanner(null)
+    setHideQueryBanner(true)
+    setPassword('')
+    setConfirmPassword('')
+  }
 
-  let bannerMessage = ''
-  let bannerType: 'error' | 'success' = 'error'
-  let bannerCode: string | undefined
+  const handleGoogleSignIn = async () => {
+    setBanner(null)
+    setHideQueryBanner(true)
+    setIsGooglePending(true)
+    try {
+      const supabase = createClient()
+      const redirectTo = `${window.location.origin}/auth/callback`
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo,
+          queryParams: {
+            prompt: 'select_account',
+          },
+        },
+      })
 
-  if (!hideBanner) {
-    if (activeState.status !== 'idle' && activeState.message) {
-      bannerMessage = activeState.message
-      bannerType = activeState.status === 'success' ? 'success' : 'error'
-      bannerCode = activeState.code
-    } else if (queryMessage) {
-      bannerMessage = queryMessage
-      bannerType = queryMessageType === 'success' ? 'success' : 'error'
+      if (error) {
+        const formatted = formatAuthError(error, 'oauth')
+        setBanner({ type: 'error', message: formatted.message, code: formatted.code })
+        setIsGooglePending(false)
+      }
+    } catch (err) {
+      const formatted = formatAuthError(
+        { message: err instanceof Error ? err.message : 'Could not start Google sign-in.' },
+        'oauth'
+      )
+      setBanner({ type: 'error', message: formatted.message, code: formatted.code })
+      setIsGooglePending(false)
     }
   }
 
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setBanner(null)
+    setHideQueryBanner(true)
+
+    const supabase = createClient()
+    const cleanEmail = email.trim().toLowerCase()
+
+    if (view !== 'update-password' && (!cleanEmail || !cleanEmail.includes('@'))) {
+      setBanner({
+        type: 'error',
+        code: 'validation_error',
+        message: 'Please enter a valid email address.',
+      })
+      return
+    }
+
+    if (view !== 'forgot' && password.length < 6) {
+      setBanner({
+        type: 'error',
+        code: 'validation_error',
+        message: 'Password must be at least 6 characters.',
+      })
+      return
+    }
+
+    if ((view === 'signup' || view === 'update-password') && password !== confirmPassword) {
+      setBanner({
+        type: 'error',
+        code: 'validation_error',
+        message: 'Passwords do not match.',
+      })
+      return
+    }
+
+    setIsPending(true)
+    try {
+      if (view === 'signin') {
+        const { error } = await supabase.auth.signInWithPassword({
+          email: cleanEmail,
+          password,
+        })
+        if (error) {
+          const formatted = formatAuthError(error, 'signin')
+          setBanner({ type: 'error', message: formatted.message, code: formatted.code })
+          return
+        }
+        router.replace('/')
+        router.refresh()
+        return
+      }
+
+      if (view === 'signup') {
+        const redirectTo = `${window.location.origin}/auth/callback`
+        const { data, error } = await supabase.auth.signUp({
+          email: cleanEmail,
+          password,
+          options: {
+            emailRedirectTo: redirectTo,
+          },
+        })
+        if (error) {
+          const formatted = formatAuthError(error, 'signup')
+          setBanner({ type: 'error', message: formatted.message, code: formatted.code })
+          return
+        }
+        if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+          setBanner({
+            type: 'error',
+            code: 'user_already_exists',
+            message:
+              'An account with this email already exists. Switch to Sign In, use "Forgot password?", or continue with Google.',
+          })
+          return
+        }
+        if (data?.session) {
+          router.replace('/profile?welcome=1')
+          router.refresh()
+          return
+        }
+        setBanner({
+          type: 'success',
+          message: `Account created! Open the confirmation link sent to ${cleanEmail} (check spam too) to activate your account.`,
+        })
+        return
+      }
+
+      if (view === 'forgot') {
+        // Persist recovery intent across redirect hops even if query params are stripped.
+        document.cookie = 'tempo_auth_intent=recovery; path=/; max-age=1800; SameSite=Lax'
+        const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent('/profile?setup=password')}`
+        const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
+          redirectTo,
+        })
+        if (error) {
+          document.cookie = 'tempo_auth_intent=; path=/; max-age=0; SameSite=Lax'
+          const formatted = formatAuthError(error, 'forgot')
+          setBanner({ type: 'error', message: formatted.message, code: formatted.code })
+          return
+        }
+        setBanner({
+          type: 'success',
+          message: `Password setup/reset link sent to ${cleanEmail}. Click the link in your email to set your password on Tempo.`,
+        })
+        return
+      }
+
+      // view === 'update-password'
+      const { error } = await supabase.auth.updateUser({ password })
+      if (error) {
+        const formatted = formatAuthError(error, 'update_password')
+        setBanner({ type: 'error', message: formatted.message, code: formatted.code })
+        return
+      }
+      document.cookie = 'tempo_auth_intent=; path=/; max-age=0; SameSite=Lax'
+      router.replace('/profile')
+      router.refresh()
+    } catch (err) {
+      const formatted = formatAuthError(
+        { message: err instanceof Error ? err.message : 'Unexpected authentication error.' },
+        'signin'
+      )
+      setBanner({ type: 'error', message: formatted.message, code: formatted.code })
+    } finally {
+      setIsPending(false)
+    }
+  }
+
+  const activeBanner: BannerState | null =
+    banner || (!hideQueryBanner && queryMessage ? { type: queryMessageType, message: queryMessage } : null)
+
+  const title =
+    view === 'signup'
+      ? 'Create Your Account'
+      : view === 'forgot'
+        ? 'Set or Reset Password'
+        : view === 'update-password'
+          ? 'Choose a New Password'
+          : 'Welcome Back'
+
+  const subtitle =
+    view === 'signup'
+      ? 'Sign up in seconds to save your sessions, username, and preferences.'
+      : view === 'forgot'
+        ? "Enter your email and we'll send a one-click link to set your password."
+        : view === 'update-password'
+          ? 'Enter and confirm your new password below.'
+          : 'Sign in with Google or email and password to sync your saved sessions.'
+
   return (
-    <div style={{ width: "100%", display: "flex", flexDirection: "column", alignItems: "center" }}>
+    <div style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
       <BrandHeader />
-      
+
       <div className={styles.backWrapper}>
         <Link href="/" className={styles.backButton}>
           <ArrowLeft size={18} />
@@ -111,161 +282,197 @@ export default function LoginForm() {
           <KeyRound size={26} strokeWidth={1.8} />
         </div>
 
-        <h1 className={styles.title}>
-          {view === 'signup'
-            ? "Create Your Account"
-            : view === 'forgot'
-              ? "Set or Reset Password"
-              : view === 'update-password'
-                ? "Choose a New Password"
-                : "Welcome Back"}
-        </h1>
+        <h1 className={styles.title}>{title}</h1>
+        <p className={styles.subtitle}>{subtitle}</p>
 
-        <p className={styles.subtitle}>
-          {view === 'signup'
-            ? "Sign up with email and password to sync reflections across devices."
-            : view === 'forgot'
-              ? "Enter your email and we'll send you a link to set or reset your password."
-              : view === 'update-password'
-                ? "Enter a new password (at least 6 characters) for your account."
-                : "Enter your email and password to sign in to your saved sessions."}
-        </p>
+        {(view === 'signin' || view === 'signup') && (
+          <div className={styles.methodTabs} role="tablist" aria-label="Authentication mode">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={view === 'signin'}
+              className={`${styles.tabBtn} ${view === 'signin' ? styles.activeTabBtn : ''}`}
+              onClick={() => switchView('signin')}
+            >
+              Sign In
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={view === 'signup'}
+              className={`${styles.tabBtn} ${view === 'signup' ? styles.activeTabBtn : ''}`}
+              onClick={() => switchView('signup')}
+            >
+              Create Account
+            </button>
+          </div>
+        )}
 
-        {/* Message / Error Notification Box (Prominent above form inputs) */}
-        {bannerMessage && (
-          <div 
-            className={`${styles.messageBox} ${bannerType === 'success' ? styles.messageBoxSuccess : styles.messageBoxError}`} 
-            role={bannerType === 'error' ? 'alert' : 'status'}
-            aria-live={bannerType === 'error' ? 'assertive' : 'polite'}
+        {activeBanner && (
+          <div
+            className={`${styles.messageBox} ${
+              activeBanner.type === 'success' ? styles.messageBoxSuccess : styles.messageBoxError
+            }`}
+            role={activeBanner.type === 'error' ? 'alert' : 'status'}
+            aria-live={activeBanner.type === 'error' ? 'assertive' : 'polite'}
           >
-            <div style={{ display: "flex", alignItems: "flex-start", gap: "0.5rem" }}>
-              {bannerType === 'success' ? (
-                <CheckCircle2 size={17} style={{ flexShrink: 0, marginTop: "0.15rem" }} />
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem' }}>
+              {activeBanner.type === 'success' ? (
+                <CheckCircle2 size={17} style={{ flexShrink: 0, marginTop: '0.15rem' }} />
               ) : (
-                <AlertCircle size={17} style={{ flexShrink: 0, marginTop: "0.15rem" }} />
+                <AlertCircle size={17} style={{ flexShrink: 0, marginTop: '0.15rem' }} />
               )}
-              <div style={{ display: "flex", flexDirection: "column", gap: "0.2rem" }}>
-                <span>{bannerMessage}</span>
-                {bannerType === 'error' && bannerCode && bannerCode !== 'validation_error' && (
-                  <span style={{ fontSize: "0.75rem", opacity: 0.8 }}>
-                    Code: {bannerCode}
-                  </span>
-                )}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                <span>{activeBanner.message}</span>
+                {activeBanner.type === 'error' &&
+                  activeBanner.code &&
+                  activeBanner.code !== 'validation_error' && (
+                    <span style={{ fontSize: '0.75rem', opacity: 0.8 }}>
+                      Code: {activeBanner.code}
+                    </span>
+                  )}
               </div>
             </div>
           </div>
         )}
 
-        {/* Email & Password / Reset Form */}
-        <form 
-          className={styles.form}
-          action={formAction}
-        >
+        {(view === 'signin' || view === 'signup') && (
+          <>
+            <button
+              type="button"
+              className={styles.googleBtn}
+              onClick={handleGoogleSignIn}
+              disabled={isGooglePending || isPending}
+            >
+              <GoogleIcon />
+              <span>{isGooglePending ? 'Redirecting to Google...' : 'Continue with Google'}</span>
+            </button>
+
+            <div className={styles.dividerRow} aria-hidden="true">
+              <span className={styles.dividerLine} />
+              <span>or</span>
+              <span className={styles.dividerLine} />
+            </div>
+          </>
+        )}
+
+        <form className={styles.form} onSubmit={handleSubmit} noValidate>
           {view !== 'update-password' && (
             <div className={styles.fieldWrapper}>
               <label className={styles.fieldLabel} htmlFor="email-input">
                 Email Address
               </label>
-              <input 
+              <input
                 id="email-input"
-                type="email" 
-                name="email" 
-                placeholder="your.email@example.com" 
-                required 
+                type="email"
+                name="email"
+                placeholder="your.email@example.com"
+                required
                 className={styles.input}
                 autoComplete="email"
-                aria-label="Email address"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
               />
             </div>
           )}
 
           {view !== 'forgot' && (
             <div className={styles.fieldWrapper}>
-              <label className={styles.fieldLabel} htmlFor="password-input">
-                {view === 'update-password' ? 'New Password' : 'Password'}
+              <div className={styles.labelRow}>
+                <label className={styles.fieldLabel} htmlFor="password-input">
+                  {view === 'update-password' ? 'New Password' : 'Password'}
+                </label>
+                {view === 'signin' && (
+                  <button
+                    type="button"
+                    className={styles.toggleLinkBtn}
+                    onClick={() => switchView('forgot')}
+                  >
+                    Forgot password?
+                  </button>
+                )}
+              </div>
+              <div className={styles.passwordWrapper}>
+                <input
+                  id="password-input"
+                  type={showPassword ? 'text' : 'password'}
+                  name="password"
+                  placeholder={
+                    view === 'signup' || view === 'update-password'
+                      ? 'Create a password (min. 6 chars)'
+                      : 'Enter your password'
+                  }
+                  required
+                  minLength={6}
+                  className={`${styles.input} ${styles.passwordInput}`}
+                  autoComplete={
+                    view === 'signup' || view === 'update-password'
+                      ? 'new-password'
+                      : 'current-password'
+                  }
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+                <button
+                  type="button"
+                  className={styles.eyeBtn}
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                >
+                  {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {(view === 'signup' || view === 'update-password') && (
+            <div className={styles.fieldWrapper}>
+              <label className={styles.fieldLabel} htmlFor="confirm-password-input">
+                Confirm Password
               </label>
-              <input 
-                id="password-input"
-                type="password" 
-                name="password" 
-                placeholder={
-                  view === 'signup' || view === 'update-password'
-                    ? "Create a password (min. 6 chars)"
-                    : "Enter your password"
-                } 
-                required 
+              <input
+                id="confirm-password-input"
+                type={showPassword ? 'text' : 'password'}
+                name="confirmPassword"
+                placeholder="Re-enter your password"
+                required
                 minLength={6}
                 className={styles.input}
-                autoComplete={
-                  view === 'signup' || view === 'update-password'
-                    ? "new-password"
-                    : "current-password"
-                }
-                aria-label={view === 'update-password' ? 'New password' : 'Password'}
+                autoComplete="new-password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
               />
             </div>
           )}
 
-          <button 
-            type="submit" 
-            disabled={isPending}
+          <button
+            type="submit"
+            disabled={isPending || isGooglePending}
             className={styles.submitBtn}
           >
-            {isPending 
-              ? (view === 'signup'
-                  ? "Creating Account..."
-                  : view === 'forgot'
-                    ? "Sending Reset Link..."
-                    : view === 'update-password'
-                      ? "Saving Password..."
-                      : "Signing In...")
-              : (view === 'signup'
-                  ? "Sign Up"
-                  : view === 'forgot'
-                    ? "Send Password Link"
-                    : view === 'update-password'
-                      ? "Save New Password"
-                      : "Sign In")
-            }
+            {isPending
+              ? view === 'signup'
+                ? 'Creating Account...'
+                : view === 'forgot'
+                  ? 'Sending Link...'
+                  : view === 'update-password'
+                    ? 'Saving Password...'
+                    : 'Signing In...'
+              : view === 'signup'
+                ? 'Create Account'
+                : view === 'forgot'
+                  ? 'Send Password Link'
+                  : view === 'update-password'
+                    ? 'Save New Password'
+                    : 'Sign In'}
           </button>
 
-          {view === 'signin' || view === 'signup' ? (
-            <>
-              <div className={styles.toggleAuthMode}>
-                <span>{view === 'signup' ? "Already have an account?" : "Don't have an account?"}</span>
-                <button
-                  type="button"
-                  className={styles.toggleLinkBtn}
-                  onClick={() => {
-                    setView(view === 'signup' ? 'signin' : 'signup')
-                    setHideBanner(true)
-                  }}
-                >
-                  {view === 'signup' ? "Sign In" : "Sign Up"}
-                </button>
-              </div>
-              <div className={styles.toggleAuthMode} style={{ marginTop: '-0.25rem' }}>
-                <button
-                  type="button"
-                  className={styles.toggleLinkBtn}
-                  onClick={() => {
-                    setView('forgot')
-                    setHideBanner(true)
-                  }}
-                >
-                  Forgot or need to set a password?
-                </button>
-              </div>
-            </>
-          ) : (
+          {(view === 'forgot' || view === 'update-password') && (
             <div className={styles.toggleAuthMode}>
               <button
                 type="button"
                 className={styles.toggleLinkBtn}
-                onClick={() => {
-                  setView('signin')
-                  setHideBanner(true)
-                }}
+                onClick={() => switchView('signin')}
               >
                 Back to Sign In
               </button>

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useState, ReactNode, useEffect, useRef } from "react";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
 interface TempoContextType {
@@ -30,6 +31,7 @@ export const DEFAULT_COPING_CARD =
 const TempoContext = createContext<TempoContextType | undefined>(undefined);
 
 export function TempoProvider({ children }: { children: ReactNode }) {
+  const router = useRouter();
   const [userName, setUserName] = useState("");
   const [ventContext, setVentContext] = useState("");
   const [motion, setMotion] = useState("full");
@@ -142,12 +144,30 @@ export function TempoProvider({ children }: { children: ReactNode }) {
       if (!cancelled) setIsLoaded(true);
     };
 
+    const redirectIfRecovery = (eventName?: string) => {
+      if (typeof window === "undefined") return;
+      const hashRecovery = window.location.hash.includes("type=recovery");
+      const cookieRecovery = document.cookie.includes("tempo_auth_intent=recovery");
+      if (eventName === "PASSWORD_RECOVERY" || hashRecovery || cookieRecovery) {
+        document.cookie = "tempo_auth_intent=; path=/; max-age=0; SameSite=Lax";
+        if (window.location.pathname !== "/profile") {
+          router.replace("/profile?setup=password");
+        }
+      }
+    };
+
     supabase.auth.getUser().then(({ data: { user } }) => {
-      if (!cancelled) void loadSettingsForUser(user?.id ?? null);
+      if (!cancelled) {
+        void loadSettingsForUser(user?.id ?? null);
+        if (user) redirectIfRecovery();
+      }
     });
 
-    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (!cancelled) void loadSettingsForUser(session?.user?.id ?? null);
+    const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!cancelled) {
+        void loadSettingsForUser(session?.user?.id ?? null);
+        if (session?.user) redirectIfRecovery(event);
+      }
     });
 
     return () => {

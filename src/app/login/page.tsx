@@ -3,14 +3,21 @@ import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import LoginForm from './LoginForm'
 
-export default async function LoginPage() {
-  const supabase = await createClient()
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ mode?: string; setup?: string }>
+}) {
+  const params = await searchParams
+  const isRecoveryView =
+    params.mode === 'update-password' || params.setup === 'password'
 
+  const supabase = await createClient()
   const {
     data: { user },
   } = await supabase.auth.getUser()
 
-  if (user) {
+  if (user && !isRecoveryView) {
     redirect('/')
   }
 
