@@ -6,7 +6,25 @@
 
 export interface VoiceStreamEvent {
   type: "NODE_CREATED" | "DEPENDENCY_LINKED" | "COMM_DRAFT_QUEUED" | "SENTIMENT_SHIFT" | "EPISODIC_INSIGHT" | "AUDIO_TELEMETRY" | "SESSION_INITIALIZED";
-  [key: string]: any;
+  is_speech?: boolean;
+  rms_energy?: number;
+  node?: {
+    id: string;
+    title: string;
+    estimated_mins: number;
+    cognitive_load: number;
+    context_tag: string;
+    parent_dependencies?: string[];
+  };
+  similarity?: number;
+  topic?: string;
+  recurring_count?: number;
+  insight?: string;
+  from_node_id?: string;
+  to_node_id?: string;
+  sentiment?: string;
+  cognitive_state_score?: number;
+  [key: string]: unknown;
 }
 
 export type VoiceEventListener = (event: VoiceStreamEvent) => void;
@@ -56,7 +74,7 @@ export class VADAudioStreamer {
         try {
           const parsed = JSON.parse(ev.data);
           this.emit(parsed);
-        } catch (e) {
+        } catch {
           // Non-JSON frame
         }
       };
@@ -83,7 +101,9 @@ export class VADAudioStreamer {
         }
       });
 
-      const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+      const AudioContextClass =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       this.audioCtx = new AudioContextClass({ sampleRate: 16000 });
       const source = this.audioCtx.createMediaStreamSource(this.mediaStream);
 

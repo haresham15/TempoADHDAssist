@@ -17,7 +17,7 @@
   height: 40px;
   border-radius: 50%;
   margin-bottom: 1.5rem;
-  transition: all 0.2s var(--easing);
+  transition: background-color 0.2s var(--easing), border-color 0.2s var(--easing), color 0.2s var(--easing), transform 0.2s var(--easing), box-shadow 0.2s var(--easing), opacity 0.2s var(--easing);
   text-decoration: none;
 }
 
@@ -82,7 +82,7 @@
   padding: 0.4rem 0.85rem;
   border-radius: 999px;
   cursor: pointer;
-  transition: all 0.2s var(--easing);
+  transition: background-color 0.2s var(--easing), border-color 0.2s var(--easing), color 0.2s var(--easing), transform 0.2s var(--easing), box-shadow 0.2s var(--easing), opacity 0.2s var(--easing);
 }
 
 .filterPill:hover {
@@ -109,7 +109,7 @@
   border: 1px solid var(--border-hairline);
   border-radius: 16px;
   overflow: hidden;
-  transition: all 0.2s var(--easing);
+  transition: background-color 0.2s var(--easing), border-color 0.2s var(--easing), color 0.2s var(--easing), transform 0.2s var(--easing), box-shadow 0.2s var(--easing), opacity 0.2s var(--easing);
   box-shadow: var(--shadow-soft);
 }
 
@@ -192,7 +192,7 @@
   border-radius: 999px;
   background: var(--bg-surface-elevated);
   border: 1px solid var(--border-hairline);
-  transition: all 0.2s var(--easing);
+  transition: background-color 0.2s var(--easing), border-color 0.2s var(--easing), color 0.2s var(--easing), transform 0.2s var(--easing), box-shadow 0.2s var(--easing), opacity 0.2s var(--easing);
 }
 
 .suggestionLink:hover {

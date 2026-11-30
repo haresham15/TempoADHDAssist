@@ -27,12 +27,17 @@ export interface SharedRateLimitStore {
  * Shared memory store simulating a distributed Redis instance across independent
  * serverless execution contexts, workers, or concurrent test runners.
  */
+type GlobalRateLimitHolder = {
+  __tempo_shared_rate_limit_state?: Map<string, { count: number; expireAt: number }>;
+};
+
 class SharedClusterMemoryStore implements SharedRateLimitStore {
   private static globalState: Map<string, { count: number; expireAt: number }> =
-    (globalThis as any).__tempo_shared_rate_limit_state || new Map();
+    (globalThis as unknown as GlobalRateLimitHolder).__tempo_shared_rate_limit_state || new Map();
 
   constructor() {
-    (globalThis as any).__tempo_shared_rate_limit_state = SharedClusterMemoryStore.globalState;
+    (globalThis as unknown as GlobalRateLimitHolder).__tempo_shared_rate_limit_state =
+      SharedClusterMemoryStore.globalState;
   }
 
   async incrementAndExpire(key: string, windowMs: number): Promise<{ count: number; ttlMs: number }> {

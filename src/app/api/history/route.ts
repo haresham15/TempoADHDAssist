@@ -15,10 +15,10 @@ export async function GET() {
       });
     }
 
-    const [rsdRes, taskRes, ventRes] = await Promise.all([
+    const [initialRsdRes, taskRes, initialVentRes] = await Promise.all([
       supabase
         .from("rsd_logs")
-        .select("id, created_at, original_message, neutral_translation, relationship_category, distortions")
+        .select("id, created_at, original_message, neutral_translation, relationship_category, distortions, input_modality, missing_data_hypotheses")
         .eq("user_id", user.id)
         .order("created_at", { ascending: false }),
       supabase
@@ -33,11 +33,48 @@ export async function GET() {
         .order("created_at", { ascending: false }),
     ]);
 
+    let rsdRes = initialRsdRes;
+    let ventRes = initialVentRes;
+
+    let schemaDrift = false;
+
+    // Graceful fallback if v5.1 migration columns are not yet applied in Postgres (42703)
+    if (rsdRes.error?.code === "42703") {
+      schemaDrift = true;
+      console.warn("History API GET: rsd_logs missing v5.1 columns, falling back to base select");
+      rsdRes = await supabase
+        .from("rsd_logs")
+        .select("id, created_at, original_message, neutral_translation, relationship_category, distortions")
+        .eq("user_id", user.id)
+        .order("created_at", { ascending: false }) as typeof rsdRes;
+    }
+
+    if (ventRes.error?.code === "42703") {
+      schemaDrift = true;
+      console.warn("History API GET: vent_logs missing v5.1 columns, falling back to base select");
+      ventRes = await supabase
+        .from("vent_logs")
+        .select("id, created_at, transcript, ai_reply")
+        .eq("user_id", user.id)
+        .order("created_at", { ascending: false }) as typeof ventRes;
+    }
+
+    const queryErrors = [
+      rsdRes.error ? `rsd_logs: ${rsdRes.error.message}` : null,
+      taskRes.error ? `task_chunks: ${taskRes.error.message}` : null,
+      ventRes.error ? `vent_logs: ${ventRes.error.message}` : null,
+    ].filter(Boolean);
+
+    if (queryErrors.length > 0) {
+      console.warn("History API GET partial query errors:", queryErrors.join("; "));
+    }
+
     return NextResponse.json({
       authenticated: true,
       rsdLogs: rsdRes.data || [],
       taskChunks: taskRes.data || [],
       ventLogs: ventRes.data || [],
+      ...(queryErrors.length > 0 || schemaDrift ? { dbWarning: true } : {}),
     });
   } catch (err: unknown) {
     console.warn("History API GET unreachable or unconfigured:", err);

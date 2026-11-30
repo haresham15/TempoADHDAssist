@@ -177,7 +177,7 @@ export function checkPromptInjection(rawText: string): InjectionGuardResult {
   const normalized = cleanText.trim();
 
   if (!normalized) {
-    return { isCrisis: false, isMalicious: false, riskScore: 0.0, sanitizedText: "" } as any;
+    return { isMalicious: false, riskScore: 0.0, sanitizedText: "" };
   }
 
   // 2. Benign conversational idioms are evaluated per sentence: an exception can

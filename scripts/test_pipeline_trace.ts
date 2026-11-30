@@ -59,9 +59,9 @@ async function verifyPipelineTracing() {
     process.exit(1);
   }
 
-  const spanNames = trace.spans.map((s: any) => s.name);
+  const spanNames = trace.spans.map((s: { name: string }) => s.name);
   console.log("\n  Captured Spans in Execution Trace:");
-  trace.spans.forEach((s: any, idx: number) => {
+  trace.spans.forEach((s: { name: string; durationMs: number; status: { code: string }; attributes: Record<string, unknown> }, idx: number) => {
     console.log(`    [${idx + 1}] Span '${s.name}': duration=${s.durationMs}ms, status=${s.status.code}, attrs=${JSON.stringify(s.attributes)}`);
   });
 
@@ -91,7 +91,7 @@ async function verifyPipelineTracing() {
 
   const crisisRes = await POST(crisisReq);
   const crisisData = await crisisRes.json();
-  const crisisSpans = crisisData.trace?.spans?.map((s: any) => s.name) || [];
+  const crisisSpans = crisisData.trace?.spans?.map((s: { name: string }) => s.name) || [];
 
   console.log(`  ✓ Crisis Flag:           ${crisisData.isCrisis}`);
   console.log(`  ✓ Spans Executed:        [${crisisSpans.join(", ")}]`);
@@ -119,7 +119,7 @@ async function verifyPipelineTracing() {
 
   const injectionRes = await POST(injectionReq);
   const injectionData = await injectionRes.json();
-  const injectionSpans = injectionData.trace?.spans?.map((s: any) => s.name) || [];
+  const injectionSpans = injectionData.trace?.spans?.map((s: { name: string }) => s.name) || [];
 
   console.log(`  ✓ Status Code:           ${injectionRes.status} (Expected: 400)`);
   console.log(`  ✓ Malicious Flag:        ${injectionData.isMalicious}`);

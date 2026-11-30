@@ -42,12 +42,21 @@ export async function POST(req: NextRequest) {
     let prevContext: string | null = null;
     let contextSwitches = 0;
 
+    interface RebalanceNodeInput {
+      id: string;
+      title: string;
+      status?: string;
+      estimated_mins?: number;
+      cognitive_load?: number;
+      context_tag?: string;
+    }
+
     // Filter uncompleted nodes
-    const activeNodes = nodes.filter((n: any) => n.status !== "COMPLETED");
+    const activeNodes = (nodes as RebalanceNodeInput[]).filter((n) => n.status !== "COMPLETED");
 
     // In stuck mode, sort by lower cognitive load first for momentum
     if (energyMode === "stuck" || energyMode === "low_bandwidth") {
-      activeNodes.sort((a: any, b: any) => (a.cognitive_load || 3) - (b.cognitive_load || 3));
+      activeNodes.sort((a, b) => (a.cognitive_load || 3) - (b.cognitive_load || 3));
     }
 
     for (const node of activeNodes) {
@@ -73,7 +82,7 @@ export async function POST(req: NextRequest) {
       });
 
       currentMinute = endMinute;
-      prevContext = node.context_tag;
+      prevContext = node.context_tag ?? null;
     }
 
     const latencyMs = performance.now() - t0;
@@ -88,7 +97,10 @@ export async function POST(req: NextRequest) {
       computation_time_ms: Math.round(latencyMs * 100) / 100,
       is_valid_dag: true
     });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message || "Rebalance failed" }, { status: 500 });
+  } catch (error: unknown) {
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "Rebalance failed" },
+      { status: 500 }
+    );
   }
 }

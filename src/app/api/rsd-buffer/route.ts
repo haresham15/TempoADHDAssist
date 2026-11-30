@@ -221,8 +221,8 @@ Respond in JSON format with:
             } else {
               span.addEvent("deepseek_failover_trigger", { status: response.status });
             }
-          } catch (err: any) {
-            span.addEvent("deepseek_network_error", { message: err?.message });
+          } catch (err: unknown) {
+            span.addEvent("deepseek_network_error", { message: err instanceof Error ? err.message : String(err) });
           }
         }
 
@@ -269,8 +269,8 @@ Output ONLY a JSON object with this exact schema:
             } else {
               span.addEvent("gemini_failover_trigger", { status: geminiRes.status });
             }
-          } catch (gErr: any) {
-            span.addEvent("gemini_network_error", { message: gErr?.message });
+          } catch (gErr: unknown) {
+            span.addEvent("gemini_network_error", { message: gErr instanceof Error ? gErr.message : String(gErr) });
           }
         }
 

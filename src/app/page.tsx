@@ -148,7 +148,7 @@ export default function Home() {
         >
           <div className={styles.cardHeaderRow}>
             <span className={styles.featureBadgeSage}>
-              <Cpu size={12} strokeWidth={2.2} /> v2.0 Architecture Flagship
+              <Cpu size={12} strokeWidth={2.2} /> Execution Workspace
             </span>
             <span className={styles.timeBadge}>
               <Zap size={11} strokeWidth={2} /> &lt;5ms Local

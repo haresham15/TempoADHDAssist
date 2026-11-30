@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useState, ReactNode, useEffect } from "react";
+import React, { createContext, useContext, useState, ReactNode, useEffect, useRef } from "react";
 import { createClient } from "@/lib/supabase/client";
 
 interface TempoContextType {
@@ -40,40 +40,91 @@ export function TempoProvider({ children }: { children: ReactNode }) {
   const [copingCard, setCopingCard] = useState(DEFAULT_COPING_CARD);
   const [isLoaded, setIsLoaded] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
+  const syncedSnapshotRef = useRef<{
+    userId: string | null;
+    userName: string;
+    motion: string;
+    textSize: number;
+    theme: string;
+    copingCard: string;
+  }>({
+    userId: null,
+    userName: "",
+    motion: "full",
+    textSize: 0,
+    theme: "light",
+    copingCard: DEFAULT_COPING_CARD,
+  });
 
-  // Load from localStorage or Supabase on mount
+  // Load from localStorage or Supabase on mount and react to auth changes
   useEffect(() => {
-    const loadSettings = async () => {
-      const supabase = createClient();
-      const { data: { user } } = await supabase.auth.getUser();
-      
-      if (user) {
-        setUserId(user.id);
-        const { data } = await supabase
+    let cancelled = false;
+    const supabase = createClient();
+
+    const loadSettingsForUser = async (uid: string | null) => {
+      if (uid) {
+        setUserId(uid);
+        const { data, error } = await supabase
           .from("user_settings")
-          .select("*")
-          .eq("user_id", user.id)
-          .single();
-          
+          .select("user_name, motion, theme, text_size, coping_card")
+          .eq("user_id", uid)
+          .maybeSingle();
+
+        if (cancelled) return;
+
+        if (error) {
+          console.warn("[TempoContext] Failed to load user_settings:", error.message);
+        }
+
         if (data) {
-          if (data.user_name) setUserName(data.user_name);
-          if (data.motion) setMotion(data.motion);
-          if (data.theme) setTheme(data.theme);
-          if (data.text_size) setTextSize(parseInt(data.text_size) || 0);
-          if (data.coping_card) setCopingCard(data.coping_card);
-        } else {
-          // insert default row
-          await supabase.from("user_settings").insert([{ user_id: user.id }]);
+          const nextName = typeof data.user_name === "string" ? data.user_name : "";
+          const nextMotion = data.motion || "full";
+          const nextTheme = data.theme || "light";
+          const nextTextSize = data.text_size ? parseInt(data.text_size, 10) || 0 : 0;
+          const nextCard = data.coping_card || DEFAULT_COPING_CARD;
+
+          syncedSnapshotRef.current = {
+            userId: uid,
+            userName: nextName,
+            motion: nextMotion,
+            textSize: nextTextSize,
+            theme: nextTheme,
+            copingCard: nextCard,
+          };
+
+          setUserName(nextName);
+          setMotion(nextMotion);
+          setTheme(nextTheme);
+          setTextSize(nextTextSize);
+          setCopingCard(nextCard);
+        } else if (!error) {
+          syncedSnapshotRef.current = {
+            userId: uid,
+            userName,
+            motion,
+            textSize,
+            theme,
+            copingCard,
+          };
+          const { error: upsertErr } = await supabase
+            .from("user_settings")
+            .upsert({ user_id: uid }, { onConflict: "user_id" });
+          if (upsertErr) {
+            console.warn("[TempoContext] Failed to seed user_settings row:", upsertErr.message);
+          }
         }
       } else {
+        setUserId(null);
+        syncedSnapshotRef.current.userId = null;
+
         const savedName = localStorage.getItem("tempo_userName");
-        if (savedName) setUserName(savedName);
+        if (savedName !== null) setUserName(savedName);
 
         const savedMotion = localStorage.getItem("tempo_motion");
         if (savedMotion) setMotion(savedMotion);
 
         const savedTextSize = localStorage.getItem("tempo_textSize");
-        if (savedTextSize) setTextSize(parseInt(savedTextSize));
+        if (savedTextSize) setTextSize(parseInt(savedTextSize, 10) || 0);
 
         const savedTheme = localStorage.getItem("tempo_theme");
         if (savedTheme) setTheme(savedTheme);
@@ -87,31 +138,61 @@ export function TempoProvider({ children }: { children: ReactNode }) {
 
       const savedContrast = localStorage.getItem("tempo_contrast");
       if (savedContrast) setContrast(savedContrast);
-      
-      setIsLoaded(true);
+
+      if (!cancelled) setIsLoaded(true);
     };
-    
-    loadSettings();
+
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      if (!cancelled) void loadSettingsForUser(user?.id ?? null);
+    });
+
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!cancelled) void loadSettingsForUser(session?.user?.id ?? null);
+    });
+
+    return () => {
+      cancelled = true;
+      authListener.subscription.unsubscribe();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const persistField = (field: string, value: string) => {
+    if (!userId) return;
+    const supabase = createClient();
+    void supabase
+      .from("user_settings")
+      .upsert(
+        { user_id: userId, [field]: value, updated_at: new Date().toISOString() },
+        { onConflict: "user_id" }
+      )
+      .then(({ error }) => {
+        if (error) {
+          console.warn(`[TempoContext] Failed to save ${field}:`, error.message);
+        }
+      });
+  };
 
   // Save changes & apply them to document only after initial load
   useEffect(() => {
     if (!isLoaded) return;
     localStorage.setItem("tempo_userName", userName);
-    if (userId) {
-      const supabase = createClient();
-      supabase.from("user_settings").update({ user_name: userName, updated_at: new Date().toISOString() }).eq("user_id", userId).then(undefined, () => {});
+    if (userId && syncedSnapshotRef.current.userId === userId && syncedSnapshotRef.current.userName !== userName) {
+      syncedSnapshotRef.current.userName = userName;
+      persistField("user_name", userName);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userName, isLoaded, userId]);
 
   useEffect(() => {
     if (!isLoaded) return;
     localStorage.setItem("tempo_motion", motion);
     document.documentElement.setAttribute("data-motion", motion);
-    if (userId) {
-      const supabase = createClient();
-      supabase.from("user_settings").update({ motion, updated_at: new Date().toISOString() }).eq("user_id", userId).then(undefined, () => {});
+    if (userId && syncedSnapshotRef.current.userId === userId && syncedSnapshotRef.current.motion !== motion) {
+      syncedSnapshotRef.current.motion = motion;
+      persistField("motion", motion);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [motion, isLoaded, userId]);
 
   useEffect(() => {
@@ -129,29 +210,32 @@ export function TempoProvider({ children }: { children: ReactNode }) {
     if (!isLoaded) return;
     localStorage.setItem("tempo_textSize", textSize.toString());
     document.documentElement.setAttribute("data-textsize", textSize.toString());
-    if (userId) {
-      const supabase = createClient();
-      supabase.from("user_settings").update({ text_size: textSize.toString(), updated_at: new Date().toISOString() }).eq("user_id", userId).then(undefined, () => {});
+    if (userId && syncedSnapshotRef.current.userId === userId && syncedSnapshotRef.current.textSize !== textSize) {
+      syncedSnapshotRef.current.textSize = textSize;
+      persistField("text_size", textSize.toString());
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [textSize, isLoaded, userId]);
 
   useEffect(() => {
     if (!isLoaded) return;
     localStorage.setItem("tempo_theme", theme);
     document.documentElement.setAttribute("data-theme", theme);
-    if (userId) {
-      const supabase = createClient();
-      supabase.from("user_settings").update({ theme, updated_at: new Date().toISOString() }).eq("user_id", userId).then(undefined, () => {});
+    if (userId && syncedSnapshotRef.current.userId === userId && syncedSnapshotRef.current.theme !== theme) {
+      syncedSnapshotRef.current.theme = theme;
+      persistField("theme", theme);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [theme, isLoaded, userId]);
 
   useEffect(() => {
     if (!isLoaded) return;
     localStorage.setItem("tempo_copingCard", copingCard);
-    if (userId) {
-      const supabase = createClient();
-      supabase.from("user_settings").update({ coping_card: copingCard, updated_at: new Date().toISOString() }).eq("user_id", userId).then(undefined, () => {});
+    if (userId && syncedSnapshotRef.current.userId === userId && syncedSnapshotRef.current.copingCard !== copingCard) {
+      syncedSnapshotRef.current.copingCard = copingCard;
+      persistField("coping_card", copingCard);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [copingCard, isLoaded, userId]);
 
   return (

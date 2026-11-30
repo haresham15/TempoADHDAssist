@@ -61,8 +61,8 @@ create table if not exists public.predictions (
   message_snippet text not null,
   reframed_snippet text null,
   pattern text null,
-  predicted_outcome text not null, -- 'upset' | 'worse' | 'fine' | 'unsure'
-  actual_outcome text null,        -- 'upset' | 'worse' | 'fine' | 'unsure'
+  predicted_outcome text not null check (predicted_outcome in ('upset', 'worse', 'fine', 'unsure')),
+  actual_outcome text null check (actual_outcome is null or actual_outcome in ('upset', 'worse', 'fine', 'unsure')),
   resolved_at timestamp with time zone null
 );
 
@@ -200,12 +200,14 @@ create policy "Allow select own suggestions" on public.suggestions
 drop policy if exists "Allow update own user_settings" on public.user_settings;
 create policy "Allow update own user_settings" on public.user_settings 
   for update 
-  using (auth.uid() is not null and user_id = auth.uid());
+  using (auth.uid() is not null and user_id = auth.uid())
+  with check (auth.uid() is not null and user_id = auth.uid());
 
 drop policy if exists "Allow update own predictions" on public.predictions;
 create policy "Allow update own predictions" on public.predictions 
   for update 
-  using (auth.uid() is not null and user_id = auth.uid());
+  using (auth.uid() is not null and user_id = auth.uid())
+  with check (auth.uid() is not null and user_id = auth.uid());
 
 -- ==========================================================
 -- 8. DELETE POLICIES (User Data Sovereignty)
@@ -238,9 +240,10 @@ create policy "Allow delete own predictions" on public.predictions
 -- Ensure embedding column exists on pre-existing databases
 alter table public.rsd_logs add column if not exists embedding vector(768) null;
 
--- Vector cosine similarity index
-create index if not exists rsd_logs_embedding_idx on public.rsd_logs 
-  using ivfflat (embedding vector_cosine_ops) with (lists = 100);
+-- Vector cosine similarity index (HNSW works accurately even on small/empty tables)
+drop index if exists public.rsd_logs_embedding_idx;
+create index if not exists rsd_logs_embedding_hnsw_idx on public.rsd_logs 
+  using hnsw (embedding vector_cosine_ops) with (m = 16, ef_construction = 64);
 
 -- RPC Stored Procedure: Match similar past RSD reflections
 create or replace function public.match_rsd_logs (
@@ -346,30 +349,70 @@ alter table public.task_edges enable row level security;
 alter table public.journal_memories enable row level security;
 alter table public.semantic_cache enable row level security;
 
--- Public/Guest Read & Insert for Local-First Experience + Authenticated User Binding
+-- Owner-scoped RLS policies (zero public read/write across users)
 drop policy if exists "Allow read own or guest task_nodes" on public.task_nodes;
-create policy "Allow read own or guest task_nodes" on public.task_nodes for select using (true);
+drop policy if exists "Allow select own task_nodes" on public.task_nodes;
+create policy "Allow select own task_nodes" on public.task_nodes
+  for select using (auth.uid() is not null and user_id = auth.uid());
+
 drop policy if exists "Allow insert own or guest task_nodes" on public.task_nodes;
-create policy "Allow insert own or guest task_nodes" on public.task_nodes for insert with check (true);
+drop policy if exists "Allow insert own task_nodes" on public.task_nodes;
+create policy "Allow insert own task_nodes" on public.task_nodes
+  for insert with check (auth.uid() is not null and user_id = auth.uid());
+
 drop policy if exists "Allow update own or guest task_nodes" on public.task_nodes;
-create policy "Allow update own or guest task_nodes" on public.task_nodes for update using (true);
+drop policy if exists "Allow update own task_nodes" on public.task_nodes;
+create policy "Allow update own task_nodes" on public.task_nodes
+  for update
+  using (auth.uid() is not null and user_id = auth.uid())
+  with check (auth.uid() is not null and user_id = auth.uid());
+
+drop policy if exists "Allow delete own task_nodes" on public.task_nodes;
+create policy "Allow delete own task_nodes" on public.task_nodes
+  for delete using (auth.uid() is not null and user_id = auth.uid());
 
 drop policy if exists "Allow read own or guest task_edges" on public.task_edges;
-create policy "Allow read own or guest task_edges" on public.task_edges for select using (true);
+drop policy if exists "Allow select own task_edges" on public.task_edges;
+create policy "Allow select own task_edges" on public.task_edges
+  for select using (auth.uid() is not null and user_id = auth.uid());
+
 drop policy if exists "Allow insert own or guest task_edges" on public.task_edges;
-create policy "Allow insert own or guest task_edges" on public.task_edges for insert with check (true);
+drop policy if exists "Allow insert own task_edges" on public.task_edges;
+create policy "Allow insert own task_edges" on public.task_edges
+  for insert with check (auth.uid() is not null and user_id = auth.uid());
+
 drop policy if exists "Allow update own or guest task_edges" on public.task_edges;
-create policy "Allow update own or guest task_edges" on public.task_edges for update using (true);
+drop policy if exists "Allow update own task_edges" on public.task_edges;
+create policy "Allow update own task_edges" on public.task_edges
+  for update
+  using (auth.uid() is not null and user_id = auth.uid())
+  with check (auth.uid() is not null and user_id = auth.uid());
+
+drop policy if exists "Allow delete own task_edges" on public.task_edges;
+create policy "Allow delete own task_edges" on public.task_edges
+  for delete using (auth.uid() is not null and user_id = auth.uid());
 
 drop policy if exists "Allow read own or guest journal_memories" on public.journal_memories;
-create policy "Allow read own or guest journal_memories" on public.journal_memories for select using (true);
+drop policy if exists "Allow select own journal_memories" on public.journal_memories;
+create policy "Allow select own journal_memories" on public.journal_memories
+  for select using (auth.uid() is not null and user_id = auth.uid());
+
 drop policy if exists "Allow insert own or guest journal_memories" on public.journal_memories;
-create policy "Allow insert own or guest journal_memories" on public.journal_memories for insert with check (true);
+drop policy if exists "Allow insert own journal_memories" on public.journal_memories;
+create policy "Allow insert own journal_memories" on public.journal_memories
+  for insert with check (auth.uid() is not null and user_id = auth.uid());
+
+drop policy if exists "Allow delete own journal_memories" on public.journal_memories;
+create policy "Allow delete own journal_memories" on public.journal_memories
+  for delete using (auth.uid() is not null and user_id = auth.uid());
 
 drop policy if exists "Allow read semantic_cache" on public.semantic_cache;
-create policy "Allow read semantic_cache" on public.semantic_cache for select using (true);
 drop policy if exists "Allow insert semantic_cache" on public.semantic_cache;
-create policy "Allow insert semantic_cache" on public.semantic_cache for insert with check (true);
+drop policy if exists "Service role manage semantic_cache" on public.semantic_cache;
+create policy "Service role manage semantic_cache" on public.semantic_cache
+  for all
+  using (auth.role() = 'service_role')
+  with check (auth.role() = 'service_role');
 
 -- Atomic HLC-driven LWW Upsert Function
 create or replace function public.upsert_task_node_hlc(
@@ -407,7 +450,8 @@ begin
         hlc_timestamp = excluded.hlc_timestamp,
         is_deleted = excluded.is_deleted,
         updated_at = now()
-    where excluded.hlc_timestamp > task_nodes.hlc_timestamp;
+    where excluded.hlc_timestamp > task_nodes.hlc_timestamp
+      and task_nodes.user_id is not distinct from excluded.user_id;
 
     if found then
         v_applied := true;

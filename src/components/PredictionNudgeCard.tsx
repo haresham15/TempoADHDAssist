@@ -8,7 +8,7 @@ import {
   PredictionRecord, 
   ActualOutcome 
 } from "@/lib/predictions";
-import { Sparkles, X, Check, ArrowRight } from "lucide-react";
+import { Sparkles, X, Check, ArrowRight, Frown, AlertTriangle, Leaf, HelpCircle } from "lucide-react";
 import Link from "next/link";
 import styles from "./PredictionNudgeCard.module.css";
 
@@ -110,21 +110,26 @@ export default function PredictionNudgeCard({ onResolved, className = "" }: Pred
 
           <div className={styles.optionsGrid}>
             {[
-              { id: "upset" as ActualOutcome, label: "They were upset", icon: "😟" },
-              { id: "worse" as ActualOutcome, label: "It got worse", icon: "💥" },
-              { id: "fine" as ActualOutcome, label: "It was fine", icon: "🌿" },
-              { id: "unsure" as ActualOutcome, label: "Didn't send / Not sure", icon: "❓" },
-            ].map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                className={styles.outcomeBtn}
-                onClick={() => handleResolve(opt.id)}
-              >
-                <span className={styles.outcomeIcon}>{opt.icon}</span>
-                <span className={styles.outcomeLabel}>{opt.label}</span>
-              </button>
-            ))}
+              { id: "upset" as ActualOutcome, label: "They were upset", Icon: Frown },
+              { id: "worse" as ActualOutcome, label: "It got worse", Icon: AlertTriangle },
+              { id: "fine" as ActualOutcome, label: "It was fine", Icon: Leaf },
+              { id: "unsure" as ActualOutcome, label: "Didn't send / Not sure", Icon: HelpCircle },
+            ].map((opt) => {
+              const Icon = opt.Icon;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  className={styles.outcomeBtn}
+                  onClick={() => handleResolve(opt.id)}
+                >
+                  <span className={styles.outcomeIcon} aria-hidden="true">
+                    <Icon size={15} strokeWidth={1.8} />
+                  </span>
+                  <span className={styles.outcomeLabel}>{opt.label}</span>
+                </button>
+              );
+            })}
           </div>
 
           <div className={styles.footerRow}>

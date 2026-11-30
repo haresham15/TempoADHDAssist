@@ -62,11 +62,15 @@ export function useUserPrefs() {
       const userId = await getUserId();
       if (!userId || cancelled) return;
       try {
-        const { data } = await createClient()
+        const { data, error } = await createClient()
           .from("user_settings")
           .select("dopamine_menu, state_broadcasts")
           .eq("user_id", userId)
-          .single();
+          .maybeSingle();
+        if (error) {
+          console.warn("[useUserPrefs] Failed to load remote prefs:", error.message);
+          return;
+        }
         if (!data || cancelled) return;
         const m = DopamineMenuSchema.safeParse(data.dopamine_menu);
         if (m.success) {
@@ -92,7 +96,15 @@ export function useUserPrefs() {
     const userId = await getUserId();
     if (!userId) return;
     try {
-      await createClient().from("user_settings").update({ [column]: value }).eq("user_id", userId);
+      const { error } = await createClient()
+        .from("user_settings")
+        .upsert(
+          { user_id: userId, [column]: value, updated_at: new Date().toISOString() },
+          { onConflict: "user_id" }
+        );
+      if (error) {
+        console.warn(`[useUserPrefs] Failed to persist ${column}:`, error.message);
+      }
     } catch {
       // Local copy is already saved.
     }

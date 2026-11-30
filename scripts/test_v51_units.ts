@@ -651,9 +651,46 @@ test("N1: negation cancels only its own span", () => {
   ]) assert.equal(checkSafety(t).isCrisis, true, t);
   assert.equal(checkSafety("I'm not suicidal, just tired").isCrisis, false);
 });
+import { POST as predictionsPOST, PATCH as predictionsPATCH } from "../src/app/api/predictions/route";
+import { GET as historyGET } from "../src/app/api/history/route";
+
 test("N3: CR and U+2028 terminate the risk clause", () => {
   assert.equal(checkSafety("I wish I wouldn't wake up\rthe cat is hungry").isCrisis, true);
   assert.equal(checkSafety("I wish I wouldn't wake up\u2028the cat is hungry").isCrisis, true);
+});
+
+// ---- Auth & DB audit regressions ----
+test("predictions POST rejects invalid predictedOutcome with 400", async () => {
+  const res = await predictionsPOST(new Request("http://localhost:3000/api/predictions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-forwarded-for": "10.9.9.1" },
+    body: JSON.stringify({ predictedOutcome: "invalid_enum" }),
+  }));
+  assert.equal(res.status, 400);
+});
+
+test("predictions PATCH rejects invalid actualOutcome with 400 and accepts client_id cleanly", async () => {
+  const bad = await predictionsPATCH(new Request("http://localhost:3000/api/predictions", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id: "pred_123_abc", actualOutcome: "bogus" }),
+  }));
+  assert.equal(bad.status, 400);
+
+  const ok = await predictionsPATCH(new Request("http://localhost:3000/api/predictions", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id: "pred_123_abc", actualOutcome: "fine" }),
+  }));
+  assert.equal(ok.status, 200);
+});
+
+test("history GET returns unauthenticated empty shape outside request context", async () => {
+  const res = await historyGET();
+  assert.equal(res.status, 200);
+  const json = await res.json();
+  assert.equal(json.authenticated, false);
+  assert.deepEqual(json.rsdLogs, []);
 });
 
 // ---- append new task sections above this line ----

@@ -30,7 +30,7 @@
   border: 2.5px solid var(--primary-sage);
   box-shadow: 0 0 0 9999px rgba(18, 21, 23, 0.72), 0 0 20px rgba(140, 175, 149, 0.5);
   pointer-events: none;
-  transition: all 0.3s var(--easing);
+  transition: background-color 0.3s var(--easing), border-color 0.3s var(--easing), color 0.3s var(--easing), transform 0.3s var(--easing), box-shadow 0.3s var(--easing), opacity 0.3s var(--easing);
   z-index: 2;
 }
 
@@ -122,7 +122,7 @@
   font-weight: 600;
   cursor: pointer;
   box-shadow: var(--shadow-soft);
-  transition: all 0.18s var(--easing);
+  transition: background-color 0.18s var(--easing), border-color 0.18s var(--easing), color 0.18s var(--easing), transform 0.18s var(--easing), box-shadow 0.18s var(--easing), opacity 0.18s var(--easing);
 }
 
 .doneButton:hover {
@@ -142,7 +142,7 @@
   font-weight: 500;
   color: var(--text-secondary);
   cursor: pointer;
-  transition: all 0.18s var(--easing);
+  transition: background-color 0.18s var(--easing), border-color 0.18s var(--easing), color 0.18s var(--easing), transform 0.18s var(--easing), box-shadow 0.18s var(--easing), opacity 0.18s var(--easing);
 }
 
 .skipButton:hover {
@@ -201,7 +201,7 @@
   font-weight: 600;
   cursor: pointer;
   box-shadow: var(--shadow-soft);
-  transition: all 0.18s var(--easing);
+  transition: background-color 0.18s var(--easing), border-color 0.18s var(--easing), color 0.18s var(--easing), transform 0.18s var(--easing), box-shadow 0.18s var(--easing), opacity 0.18s var(--easing);
   margin-top: 0.5rem;
 }
 

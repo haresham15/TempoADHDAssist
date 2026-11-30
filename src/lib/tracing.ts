@@ -14,14 +14,13 @@
 
 import crypto from "crypto";
 
-export interface SpanAttributeValue {
-  [key: string]: string | number | boolean | null | undefined;
-}
+export type SpanAttributePrimitive = string | number | boolean | null | undefined;
+export type SpanAttributes = Record<string, SpanAttributePrimitive>;
 
 export interface SpanEvent {
   name: string;
   timeUnixMs: number;
-  attributes?: Record<string, any>;
+  attributes?: SpanAttributes;
 }
 
 export interface OpenTelemetrySpan {
@@ -33,7 +32,7 @@ export interface OpenTelemetrySpan {
   startTimeMs: number;
   endTimeMs: number;
   durationMs: number;
-  attributes: Record<string, any>;
+  attributes: SpanAttributes;
   status: {
     code: "UNSET" | "OK" | "ERROR";
     message?: string;
@@ -50,7 +49,7 @@ export class Span {
   public readonly startTimeMs: number;
   public endTimeMs: number = 0;
   public durationMs: number = 0;
-  public attributes: Record<string, any> = {};
+  public attributes: SpanAttributes = {};
   public status: { code: "UNSET" | "OK" | "ERROR"; message?: string } = { code: "OK" };
   public events: SpanEvent[] = [];
 
@@ -63,19 +62,19 @@ export class Span {
     this.startTimeMs = Date.now();
   }
 
-  setAttribute(key: string, value: string | number | boolean | null | undefined): this {
+  setAttribute(key: string, value: SpanAttributePrimitive): this {
     if (value !== undefined) {
       this.attributes[key] = value;
     }
     return this;
   }
 
-  setAttributes(attrs: Record<string, any>): this {
+  setAttributes(attrs: SpanAttributes): this {
     Object.entries(attrs).forEach(([k, v]) => this.setAttribute(k, v));
     return this;
   }
 
-  addEvent(name: string, attributes?: Record<string, any>): this {
+  addEvent(name: string, attributes?: SpanAttributes): this {
     this.events.push({
       name,
       timeUnixMs: Date.now(),
@@ -136,7 +135,7 @@ export class PipelineTracer {
   async traceStage<T>(
     stageName: "safety_gate" | "injection_guard" | "retrieval" | "generation" | "validation" | string,
     operation: (span: Span) => Promise<T> | T,
-    initialAttributes: Record<string, any> = {}
+    initialAttributes: SpanAttributes = {}
   ): Promise<T> {
     const span = new Span(this.traceId, stageName, this.rootSpanId, "INTERNAL");
     span.setAttributes(initialAttributes);
@@ -146,10 +145,12 @@ export class PipelineTracer {
       span.setStatus("OK");
       this.spans.push(span.end());
       return result;
-    } catch (err: any) {
-      span.setStatus("ERROR", err?.message || String(err));
-      span.setAttribute("error.type", err?.name || "Error");
-      span.setAttribute("error.message", err?.message || String(err));
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      const errName = err instanceof Error ? err.name : "Error";
+      span.setStatus("ERROR", msg);
+      span.setAttribute("error.type", errName);
+      span.setAttribute("error.message", msg);
       this.spans.push(span.end());
       throw err;
     }

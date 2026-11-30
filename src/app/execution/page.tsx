@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import BrandHeader from "@/components/BrandHeader";
 import MissingDataCard from "@/components/MissingDataCard";
 import IgnitionCard from "@/components/IgnitionCard";
@@ -17,13 +17,11 @@ import {
   GitBranch,
   Clock,
   Sparkles,
-  ArrowRight,
   Mic,
   MicOff,
   RotateCcw,
   Layers,
   Send,
-  AlertTriangle,
   Flame,
   Activity,
   Compass,
@@ -31,6 +29,49 @@ import {
   ShieldCheck
 } from "lucide-react";
 import styles from "./page.module.css";
+
+const nowMs = () => performance.now();
+
+interface InjectedDagTask {
+  title: string;
+  estimated_mins?: number;
+  cognitive_load?: number;
+  context_tag?: string;
+}
+
+interface CompiledDagNode {
+  id: string;
+  title: string;
+  estimated_mins: number;
+  cognitive_load: number;
+  context_tag: string;
+  parent_dependencies?: string[];
+}
+
+interface SpeculateResult {
+  cached?: boolean;
+  latency_ms?: number;
+  triage?: {
+    urgency?: number;
+    cognitive_friction?: number;
+    required_action?: string;
+    emotional_trigger_diagnosis?: string;
+  };
+  trajectories?: {
+    accept?: {
+      draft?: string;
+      injected_dag_tasks?: InjectedDagTask[];
+    };
+    defer?: {
+      draft?: string;
+      suggested_new_deadline?: string;
+    };
+    clarify?: {
+      draft?: string;
+    };
+  };
+  missingDataHypotheses?: string[];
+}
 
 interface ScheduledSlot {
   node_id: string;
@@ -54,7 +95,7 @@ export default function ExecutionEnginePage() {
   // DAG & Tasks State
   const [goalInput, setGoalInput] = useState("Finish distributed systems lab and prep team sync by 4 PM");
   const [tasks, setTasks] = useState<LocalTaskNode[]>([]);
-  const [edges, setEdges] = useState<LocalTaskEdge[]>([]);
+  const [edges] = useState<LocalTaskEdge[]>([]);
   const [isCompiling, setIsCompiling] = useState(false);
   const [cacheHit, setCacheHit] = useState<boolean | null>(null);
   const [compileLatency, setCompileLatency] = useState<number | null>(null);
@@ -79,8 +120,32 @@ export default function ExecutionEnginePage() {
 
   // Comm Buffer State
   const [commInput, setCommInput] = useState("Can you jump on a quick call right now to discuss the project delays?");
-  const [commResult, setCommResult] = useState<any>(null);
+  const [commResult, setCommResult] = useState<SpeculateResult | null>(null);
   const [isSpeculating, setIsSpeculating] = useState(false);
+
+  // Deterministic DAG Rebalance Trigger (<15ms)
+  const triggerRebalance = useCallback(async (nodeList: LocalTaskNode[], mode: "normal" | "stuck" = "normal") => {
+    const t0 = nowMs();
+    try {
+      const resp = await fetch("/api/v2/schedule/rebalance", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          nodes: nodeList,
+          start_minute: 0,
+          energy_mode: mode
+        })
+      });
+      const data = await resp.json();
+      if (resp.ok && data.slots) {
+        setScheduleSlots(data.slots);
+        const elapsed = nowMs() - t0;
+        setRescheduleLatency(Math.round((data.computation_time_ms || elapsed) * 100) / 100);
+      }
+    } catch (err) {
+      console.warn("Rebalance error:", err);
+    }
+  }, []);
 
   // Initialize Local-First Store & Engine on Mount
   useEffect(() => {
@@ -91,7 +156,7 @@ export default function ExecutionEnginePage() {
     localStore.getAllTaskNodes().then((nodes) => {
       if (nodes.length > 0) {
         setTasks(nodes);
-        triggerRebalance(nodes, "normal");
+        void triggerRebalance(nodes, "normal");
       } else {
         // Seed default educational DAG
         const clock = syncEngine.getClock();
@@ -132,7 +197,7 @@ export default function ExecutionEnginePage() {
           localStore.putTaskNode(t3)
         ]).then(() => {
           setTasks([t1, t2, t3]);
-          triggerRebalance([t1, t2, t3], "normal");
+          void triggerRebalance([t1, t2, t3], "normal");
         });
       }
     });
@@ -144,11 +209,11 @@ export default function ExecutionEnginePage() {
         streamerRef.current.stopStreaming();
       }
     };
-  }, []);
+  }, [triggerRebalance]);
 
   // Instant Local-First Task Toggle (<5ms)
   const handleToggleTask = async (task: LocalTaskNode) => {
-    const t0 = performance.now();
+    const t0 = nowMs();
     const clock = syncEngine.getClock();
     const nextStatus = task.status === "COMPLETED" ? "PENDING" : "COMPLETED";
 
@@ -161,7 +226,7 @@ export default function ExecutionEnginePage() {
 
     // Instant local mutation into IndexedDB
     await localStore.putTaskNode(updatedNode);
-    const duration = performance.now() - t0;
+    const duration = nowMs() - t0;
     setMutationLatencyMs(Math.round(duration * 100) / 100);
 
     // Optimistically update UI state
@@ -169,31 +234,7 @@ export default function ExecutionEnginePage() {
     setTasks(updatedTasks);
 
     // Rebalance timeline deterministically
-    triggerRebalance(updatedTasks, energyMode);
-  };
-
-  // Deterministic DAG Rebalance Trigger (<15ms)
-  const triggerRebalance = async (nodeList: LocalTaskNode[], mode: "normal" | "stuck" = "normal") => {
-    const t0 = performance.now();
-    try {
-      const resp = await fetch("/api/v2/schedule/rebalance", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          nodes: nodeList,
-          start_minute: 0,
-          energy_mode: mode
-        })
-      });
-      const data = await resp.json();
-      if (resp.ok && data.slots) {
-        setScheduleSlots(data.slots);
-        const elapsed = performance.now() - t0;
-        setRescheduleLatency(Math.round((data.computation_time_ms || elapsed) * 100) / 100);
-      }
-    } catch (err) {
-      console.warn("Rebalance error:", err);
-    }
+    void triggerRebalance(updatedTasks, energyMode);
   };
 
   // Compile High-Level Goal to DAG via SSE / Semantic Cache
@@ -203,7 +244,7 @@ export default function ExecutionEnginePage() {
     setCacheHit(null);
     setCompileLatency(null);
 
-    const t0 = performance.now();
+    const t0 = nowMs();
 
     try {
       const resp = await fetch("/api/v2/tasks/compile-dag", {
@@ -218,7 +259,7 @@ export default function ExecutionEnginePage() {
       const data = await resp.json();
       if (resp.ok && data.dag) {
         const clock = syncEngine.getClock();
-        const incomingNodes: LocalTaskNode[] = (data.dag.nodes || []).map((n: any) => ({
+        const incomingNodes: LocalTaskNode[] = ((data.dag.nodes || []) as CompiledDagNode[]).map((n) => ({
           id: n.id,
           title: n.title,
           status: "PENDING",
@@ -236,8 +277,8 @@ export default function ExecutionEnginePage() {
 
         setTasks(incomingNodes);
         setCacheHit(data.cached || false);
-        setCompileLatency(data.latency_ms || Math.round((performance.now() - t0) * 100) / 100);
-        triggerRebalance(incomingNodes, energyMode);
+        setCompileLatency(data.latency_ms || Math.round((nowMs() - t0) * 100) / 100);
+        void triggerRebalance(incomingNodes, energyMode);
       }
     } catch (err) {
       console.warn("Compilation error:", err);
@@ -277,8 +318,8 @@ export default function ExecutionEnginePage() {
         streamer.subscribe((event) => {
           if (event.type === "AUDIO_TELEMETRY") {
             setAudioTelemetry({
-              is_speech: event.is_speech,
-              rms_energy: event.rms_energy
+              is_speech: Boolean(event.is_speech),
+              rms_energy: event.rms_energy ?? 0
             });
           } else {
             setVoiceEvents((prev) => [event, ...prev.slice(0, 19)]);
@@ -306,21 +347,22 @@ export default function ExecutionEnginePage() {
         // Simulation mode for environments without mic permission
         setIsRecording(true);
         setTimeout(() => {
+          const simNode = {
+            id: `node-${Date.now().toString(36)}`,
+            title: "Debug Docker networking container connection",
+            estimated_mins: 15,
+            cognitive_load: 3,
+            context_tag: "coding",
+            parent_dependencies: [] as string[]
+          };
           const simEvent: VoiceStreamEvent = {
             type: "NODE_CREATED",
-            node: {
-              id: `node-${Date.now().toString(36)}`,
-              title: "Debug Docker networking container connection",
-              estimated_mins: 15,
-              cognitive_load: 3,
-              context_tag: "coding",
-              parent_dependencies: []
-            }
+            node: simNode
           };
           setVoiceEvents((prev) => [simEvent, ...prev]);
           const clock = syncEngine.getClock();
           const newNode: LocalTaskNode = {
-            ...simEvent.node,
+            ...simNode,
             status: "PENDING",
             hlc_timestamp: clock.now().serialize()
           };
@@ -371,7 +413,7 @@ export default function ExecutionEnginePage() {
   };
 
   // Inject Accepted Tasks into Task DAG
-  const handleInjectAcceptTasks = async (injectedTasks: any[]) => {
+  const handleInjectAcceptTasks = async (injectedTasks: InjectedDagTask[]) => {
     if (!injectedTasks || injectedTasks.length === 0) return;
     const clock = syncEngine.getClock();
 
@@ -793,7 +835,10 @@ export default function ExecutionEnginePage() {
 
                   <button
                     className={styles.actionBtn}
-                    onClick={() => handleInjectAcceptTasks(commResult.trajectories?.accept?.injected_dag_tasks)}
+                    onClick={() => {
+                      const tasksToInject = commResult.trajectories?.accept?.injected_dag_tasks;
+                      if (tasksToInject) handleInjectAcceptTasks(tasksToInject);
+                    }}
                   >
                     <span>Insert Action Node into Task DAG &rarr;</span>
                   </button>
@@ -842,8 +887,8 @@ export default function ExecutionEnginePage() {
   );
 }
 
-function nodeCardTopClass(styles: any) {
-  return styles.nodeCardTop;
+function nodeCardTopClass(stylesMap: Record<string, string>) {
+  return stylesMap.nodeCardTop;
 }
 
 function formatMinuteOffset(minutes: number): string {

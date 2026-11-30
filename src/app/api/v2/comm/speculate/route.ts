@@ -6,7 +6,7 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const inbound = body.inbound_text || "";
-    const relationship = body.relationship || "colleague";
+    const relationship = typeof body.relationship === "string" ? body.relationship : "colleague";
 
     // 1. Attempt proxy to FastAPI backend
     try {
@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
         urgency: 3,
         cognitive_friction: 4,
         required_action: "status_update",
-        emotional_trigger_diagnosis: "Perceived urgency triggering fear of conflict."
+        emotional_trigger_diagnosis: `Perceived urgency in ${relationship} communication triggering fear of conflict.`
       },
       trajectories: {
         accept: {
@@ -62,7 +62,10 @@ export async function POST(req: NextRequest) {
     };
 
     return NextResponse.json(result);
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message || "Failed to speculate communication" }, { status: 500 });
+  } catch (error: unknown) {
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "Failed to speculate communication" },
+      { status: 500 }
+    );
   }
 }

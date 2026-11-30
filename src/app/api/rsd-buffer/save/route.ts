@@ -64,9 +64,19 @@ export async function POST(req: Request) {
       insertPayload.embedding = embeddingVector;
     }
 
-    const { error: dbError } = await supabase
+    let { error: dbError } = await supabase
       .from("rsd_logs")
       .insert([insertPayload]);
+
+    // Graceful fallback if v5.1 columns (input_modality, missing_data_hypotheses) are not yet migrated
+    if (dbError?.code === "42703") {
+      console.warn("rsd_logs missing v5.1 columns, retrying base insert");
+      const basePayload = { ...insertPayload };
+      delete basePayload.input_modality;
+      delete basePayload.missing_data_hypotheses;
+      const retry = await supabase.from("rsd_logs").insert([basePayload]);
+      dbError = retry.error;
+    }
 
     if (dbError) {
       console.warn("Supabase unreachable or unconfigured:", dbError.message || dbError);

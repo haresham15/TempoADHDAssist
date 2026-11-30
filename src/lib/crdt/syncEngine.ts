@@ -5,7 +5,7 @@
  */
 
 import { HLCClock, HLCTimestamp } from "./hlc";
-import { localStore, LocalTaskNode, LocalTaskEdge, QueuedMutation } from "./indexedDbStore";
+import { localStore, LocalTaskNode, LocalTaskEdge } from "./indexedDbStore";
 
 export interface SyncEngineStatus {
   isOnline: boolean;
@@ -20,7 +20,7 @@ export type SyncStatusListener = (status: SyncEngineStatus) => void;
 class SyncEngine {
   private clock: HLCClock;
   private syncIntervalMs = 2000;
-  private timer: any = null;
+  private timer: ReturnType<typeof setInterval> | null = null;
   private isSyncing = false;
   private isOnline = true;
   private lastSyncedAt: number | null = null;
@@ -174,7 +174,7 @@ class SyncEngine {
         edge_deltas: []
       });
       navigator.sendBeacon("/api/v2/sync/delta", payload);
-    } catch (e) {
+    } catch {
       // Ignore during unload
     }
   }

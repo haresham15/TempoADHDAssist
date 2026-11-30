@@ -17,7 +17,7 @@
   height: 40px;
   border-radius: 50%;
   margin-bottom: 1.5rem;
-  transition: all 0.2s var(--easing);
+  transition: background-color 0.2s var(--easing), border-color 0.2s var(--easing), color 0.2s var(--easing), transform 0.2s var(--easing), box-shadow 0.2s var(--easing), opacity 0.2s var(--easing);
   text-decoration: none;
 }
 
@@ -153,7 +153,7 @@
   padding: 1.25rem;
   border-radius: 16px;
   text-decoration: none;
-  transition: all 0.2s var(--easing);
+  transition: background-color 0.2s var(--easing), border-color 0.2s var(--easing), color 0.2s var(--easing), transform 0.2s var(--easing), box-shadow 0.2s var(--easing), opacity 0.2s var(--easing);
 }
 
 .toolItem:hover {
@@ -210,7 +210,7 @@
   border-radius: 14px;
   text-decoration: none;
   color: var(--text-primary);
-  transition: all 0.2s var(--easing);
+  transition: background-color 0.2s var(--easing), border-color 0.2s var(--easing), color 0.2s var(--easing), transform 0.2s var(--easing), box-shadow 0.2s var(--easing), opacity 0.2s var(--easing);
 }
 
 .linkCard:hover {

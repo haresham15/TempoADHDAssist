@@ -67,7 +67,10 @@ export async function POST(req: NextRequest) {
       cached: false,
       latency_ms: Math.round(latencyMs * 100) / 100
     });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message || "Failed to compile DAG" }, { status: 500 });
+  } catch (error: unknown) {
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "Failed to compile DAG" },
+      { status: 500 }
+    );
   }
 }

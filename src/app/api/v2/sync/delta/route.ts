@@ -28,8 +28,10 @@ export async function POST(req: NextRequest) {
     const serverMillis = Math.max(Date.now(), clientMillis);
     const serverHlc = `${serverMillis}:1:tempo-nextjs-edge`;
 
-    const appliedNodes = (body.node_deltas || []).map((n: any) => n.id);
-    const appliedEdges = (body.edge_deltas || []).map((e: any) => `${e.from_node_id}->${e.to_node_id}`);
+    const appliedNodes = ((body.node_deltas || []) as Array<{ id: string }>).map((n) => n.id);
+    const appliedEdges = ((body.edge_deltas || []) as Array<{ from_node_id: string; to_node_id: string }>).map(
+      (e) => `${e.from_node_id}->${e.to_node_id}`
+    );
 
     const latencyMs = performance.now() - t0;
 
@@ -41,7 +43,10 @@ export async function POST(req: NextRequest) {
       server_deltas: body.node_deltas || [],
       sync_latency_ms: Math.round(latencyMs * 100) / 100
     });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message || "Sync failure" }, { status: 500 });
+  } catch (error: unknown) {
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "Sync failure" },
+      { status: 500 }
+    );
   }
 }

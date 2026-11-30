@@ -16,7 +16,11 @@ import {
   Edit3,
   Compass,
   Radio,
-  ImageUp
+  ImageUp,
+  Frown,
+  AlertTriangle,
+  Leaf,
+  HelpCircle
 } from "lucide-react";
 import { useTempo } from "@/lib/TempoContext";
 import { saveLocalPrediction, PredictedOutcome } from "@/lib/predictions";
@@ -743,21 +747,26 @@ export default function Triggered() {
 
             <div className={styles.predictionGrid}>
               {[
-                { id: "upset" as PredictedOutcome, label: "They'll be upset", icon: "😟" },
-                { id: "worse" as PredictedOutcome, label: "It'll get worse", icon: "💥" },
-                { id: "fine" as PredictedOutcome, label: "It'll be fine", icon: "🌿" },
-                { id: "unsure" as PredictedOutcome, label: "Not sure", icon: "❓" },
-              ].map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  className={`${styles.predictionBtn} ${selectedPrediction === opt.id ? styles.predictionBtnActive : ""}`}
-                  onClick={() => handlePredictionSelect(opt.id)}
-                >
-                  <span className={styles.predictionIcon}>{opt.icon}</span>
-                  <span className={styles.predictionLabel}>{opt.label}</span>
-                </button>
-              ))}
+                { id: "upset" as PredictedOutcome, label: "They'll be upset", Icon: Frown },
+                { id: "worse" as PredictedOutcome, label: "It'll get worse", Icon: AlertTriangle },
+                { id: "fine" as PredictedOutcome, label: "It'll be fine", Icon: Leaf },
+                { id: "unsure" as PredictedOutcome, label: "Not sure", Icon: HelpCircle },
+              ].map((opt) => {
+                const Icon = opt.Icon;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    className={`${styles.predictionBtn} ${selectedPrediction === opt.id ? styles.predictionBtnActive : ""}`}
+                    onClick={() => handlePredictionSelect(opt.id)}
+                  >
+                    <span className={styles.predictionIcon} aria-hidden="true">
+                      <Icon size={16} strokeWidth={1.8} />
+                    </span>
+                    <span className={styles.predictionLabel}>{opt.label}</span>
+                  </button>
+                );
+              })}
             </div>
 
             {predictionLogged && (
